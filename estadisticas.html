@@ -1,0 +1,886 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Estadísticas — StudyTime</title>
+<script src="studytime-db.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --purple: #7B6EF6;
+    --purple-dark: #6355E8;
+    --purple-soft: #B7ADFB;
+    --purple-tint: #F1EEFE;
+    --purple-tint-card: #F4F2FE;
+    --green: #2FBE7A;
+    --green-tint: #E4F8ED;
+    --green-soft: #B8ECD1;
+    --blue: #3E8EF7;
+    --blue-tint: #EAF2FF;
+    --yellow: #F5B93D;
+    --red: #F1685E;
+    --ink: #1F1B3A;
+    --ink-soft: #6E6A85;
+    --ink-faint: #A6A2BC;
+    --track: #ECEAF7;
+    --border: #EFEDF9;
+    --page: #FAFAFD;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { min-height: 100vh; font-family: 'Plus Jakarta Sans', sans-serif; background: var(--page); color: var(--ink); -webkit-font-smoothing: antialiased; }
+
+  .st-shell { padding: 28px 20px 80px; max-width: 1400px; margin: 0 auto; }
+
+  /* Animations */
+  .st-fade-in { animation: stFadeIn 520ms cubic-bezier(0.22,1,0.36,1) both; }
+  @keyframes stFadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+  .st-scale-hover { transition: transform 180ms ease, box-shadow 180ms ease; }
+  .st-scale-hover:hover { transform: translateY(-2px); }
+
+  /* Header */
+  .header { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 26px; position: relative; z-index: 50; }
+  .header-left { display: flex; align-items: center; gap: 16px; }
+  .back-btn {
+    width: 44px; height: 44px; border-radius: 16px; background: var(--purple-tint);
+    border: none; display: flex; align-items: center; justify-content: center;
+    cursor: pointer; flex-shrink: 0; transition: transform 150ms ease;
+  }
+  .back-btn:hover { transform: scale(1.06); }
+  .header-title { margin: 0; font-size: 26px; font-weight: 800; letter-spacing: -0.4px; }
+  .header-sub { margin: 2px 0 0; font-size: 14px; color: var(--ink-soft); font-weight: 500; }
+
+  /* Range selector */
+  .range-selector { display: flex; align-items: center; gap: 8px; position: relative; z-index: 100; flex-wrap: wrap; }
+  .nav-btn {
+    width: 36px; height: 36px; border-radius: 12px; border: 1px solid var(--border);
+    background: #fff; display: flex; align-items: center; justify-content: center;
+    cursor: pointer; flex-shrink: 0; transition: background 150ms;
+  }
+  .nav-btn:hover { background: var(--purple-tint); }
+  .period-btn {
+    display: flex; align-items: center; gap: 10px; background: #fff;
+    border: 1.5px solid rgba(183,173,251,0.33); border-radius: 16px;
+    padding: 10px 16px; cursor: pointer;
+    box-shadow: 0 4px 14px -8px rgba(76,63,168,0.35);
+    font-family: inherit; transition: background 150ms;
+  }
+  .period-btn:hover { background: var(--purple-tint); }
+  .period-btn span { font-weight: 600; font-size: 14px; color: var(--ink); white-space: nowrap; }
+  .dropdown-menu {
+    position: absolute; top: calc(100% + 8px); right: 0; background: #fff;
+    border-radius: 16px; border: 1px solid var(--border);
+    box-shadow: 0 16px 40px -16px rgba(76,63,168,0.35);
+    padding: 8px; z-index: 20; min-width: 200px; display: none;
+  }
+  .dropdown-menu.open { display: block; }
+  .dropdown-item {
+    padding: 10px 12px; border-radius: 10px; cursor: pointer;
+    font-size: 14px; font-weight: 500; color: var(--ink);
+    transition: background 150ms;
+  }
+  .dropdown-item:hover { background: var(--purple-tint); }
+  .dropdown-item.active { font-weight: 700; color: var(--purple); }
+  .custom-dates { padding: 10px; border-top: 1px solid var(--border); margin-top: 4px; display: none; }
+  .custom-dates.show { display: block; }
+  .mini-label { display: block; font-size: 12px; font-weight: 600; color: var(--ink-soft); margin-bottom: 4px; }
+  .date-input {
+    width: 100%; padding: 8px 10px; border-radius: 10px;
+    border: 1px solid var(--border); font-family: inherit; font-size: 13px; color: var(--ink);
+    margin-bottom: 8px;
+  }
+
+  /* Card */
+  .card {
+    background: #fff; border-radius: 24px; border: 1px solid var(--border);
+    box-shadow: 0 8px 24px -12px rgba(76,63,168,0.14);
+  }
+
+  /* Top stat grid */
+  .st-grid-top { display: grid; grid-template-columns: 1fr; gap: 18px; margin-bottom: 18px; }
+  @media (min-width: 720px) { .st-grid-top { grid-template-columns: repeat(3, 1fr); } }
+
+  /* Charts row */
+  .st-grid-charts { display: grid; grid-template-columns: 1fr; gap: 18px; margin-bottom: 18px; }
+  @media (min-width: 980px) { .st-grid-charts { grid-template-columns: 1.15fr 0.85fr; } }
+
+  /* Bottom row */
+  .st-grid-bottom { display: grid; grid-template-columns: 1fr; gap: 18px; }
+  @media (min-width: 720px) { .st-grid-bottom { grid-template-columns: repeat(2, 1fr); } }
+
+  /* Stat card internals */
+  .stat-card { padding: 22px; }
+  .stat-icon-row { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; }
+  .icon-bubble {
+    width: 44px; height: 44px; border-radius: 16px;
+    display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  }
+  .stat-label { font-size: 14.5px; font-weight: 600; color: var(--ink-soft); }
+  .stat-big { display: flex; align-items: baseline; gap: 8px; margin-bottom: 14px; }
+  .stat-num { font-size: 34px; font-weight: 800; }
+  .stat-of { font-size: 14px; color: var(--ink-faint); font-weight: 500; }
+  .progress-wrap { display: flex; align-items: center; gap: 10px; }
+  .progress-bar { flex: 1; height: 8px; border-radius: 999px; background: var(--track); overflow: hidden; }
+  .progress-fill { height: 100%; border-radius: 999px; transition: width 700ms cubic-bezier(0.22,1,0.36,1); }
+  .progress-pct { font-size: 13px; font-weight: 700; white-space: nowrap; }
+
+  /* Study hours card */
+  .sparkline-wrap { height: 40px; overflow: hidden; }
+  .sparkline-svg { width: 100%; height: 40px; }
+
+  /* Bar chart */
+  .chart-card { padding: 22px 22px 10px; }
+  .section-title { font-size: 16.5px; font-weight: 700; margin: 0 0 18px; color: var(--ink); }
+  .bar-chart-area { height: 280px; overflow: hidden; position: relative; }
+  .bar-chart-svg { width: 100%; height: 100%; }
+
+  /* Pie / donut */
+  .pie-card { padding: 22px; }
+  .donut-row { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+  .donut-wrap { position: relative; width: 190px; height: 190px; flex-shrink: 0; }
+  .donut-center {
+    position: absolute; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; pointer-events: none;
+  }
+  .donut-total { font-size: 28px; font-weight: 800; }
+  .donut-label { font-size: 12.5px; color: var(--ink-faint); font-weight: 600; }
+  .legend { display: flex; flex-direction: column; gap: 14px; flex: 1; min-width: 140px; }
+  .legend-item { display: flex; align-items: center; gap: 10px; }
+  .legend-dot { width: 11px; height: 11px; border-radius: 4px; flex-shrink: 0; }
+  .legend-name { font-size: 13.5px; color: var(--ink-soft); font-weight: 500; }
+  .legend-val { font-size: 15px; font-weight: 800; }
+  .legend-pct { font-size: 12.5px; color: var(--ink-faint); font-weight: 600; }
+
+  /* Subjects card */
+  .subjects-card { padding: 22px; }
+  .subjects-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
+  .subjects-list { display: flex; flex-direction: column; gap: 16px; }
+  .subject-row .subj-name-row { display: flex; justify-content: space-between; margin-bottom: 8px; }
+  .subj-name { font-size: 14px; font-weight: 600; }
+  .subj-pct { font-size: 14px; font-weight: 700; color: var(--purple); }
+
+  /* Summary card */
+  .summary-card { padding: 22px; }
+  .summary-rows { display: flex; flex-direction: column; gap: 14px; }
+  .summary-row { display: flex; align-items: flex-start; gap: 12px; }
+  .summary-icon {
+    width: 30px; height: 30px; border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0; margin-top: 1px;
+  }
+  .summary-text { margin: 0; font-size: 14px; color: var(--ink); line-height: 1.5; font-weight: 500; }
+
+  /* Bottom bar mimicking perfil.html */
+  .bottom-nav {
+    position: fixed; left: 0; bottom: 0; width: 100%; background: #fff;
+    display: flex; align-items: center; justify-content: center;
+    padding: 10px 8px calc(10px + env(safe-area-inset-bottom));
+    box-shadow: 0 -8px 24px rgba(76,44,166,.10); z-index: 20;
+  }
+  .bottom-nav-inner { width: 100%; max-width: 520px; display: flex; align-items: center; justify-content: space-around; }
+  .nav-item {
+    display: flex; flex-direction: column; align-items: center; gap: 3px;
+    color: #8b83a1; font-size: 10.5px; font-weight: 600;
+    background: none; border: none; cursor: pointer; padding: 6px 10px;
+    font-family: inherit;
+  }
+  .nav-item svg { width: 21px; height: 21px; }
+  .nav-item.active { color: #6b46e0; }
+  .nav-fab {
+    width: 52px; height: 52px; border-radius: 50%;
+    background: linear-gradient(160deg, #7c5cf5, #6b46e0);
+    color: #fff; display: flex; align-items: center; justify-content: center;
+    margin-top: -30px; box-shadow: 0 10px 22px rgba(107,70,224,.45);
+    border: 5px solid #fbfaff; cursor: pointer;
+  }
+
+  /* Skeleton Loading Styles */
+  #skeleton-container {
+    position: fixed; inset: 0; background: var(--page); z-index: 99999; display: flex; justify-content: center; padding: 28px 20px 80px; transition: opacity 0.3s ease-out;
+  }
+  .skeleton-shimmer {
+    background: linear-gradient(90deg, #e5e0f7 25%, #f3f0fc 50%, #e5e0f7 75%);
+    background-size: 200% 100%;
+    animation: skeletonShimmer 1.5s infinite linear;
+  }
+  @keyframes skeletonShimmer {
+    0% { background-position: 200% 0; }
+    100% { background-position: -200% 0; }
+  }
+</style>
+</head>
+<body>
+
+<div id="skeleton-container">
+  <div style="width: 100%; max-width: 1400px; display: flex; flex-direction: column; gap: 20px;">
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px;">
+      <div style="display: flex; align-items: center; gap: 16px;">
+        <div class="skeleton-shimmer" style="width: 44px; height: 44px; border-radius: 16px;"></div>
+        <div>
+          <div class="skeleton-shimmer" style="width: 140px; height: 26px; border-radius: 6px; margin-bottom: 4px;"></div>
+          <div class="skeleton-shimmer" style="width: 220px; height: 14px; border-radius: 4px;"></div>
+        </div>
+      </div>
+      <div class="skeleton-shimmer" style="width: 200px; height: 44px; border-radius: 16px;"></div>
+    </div>
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 18px;">
+      <div class="skeleton-shimmer" style="height: 154px; border-radius: 24px;"></div>
+      <div class="skeleton-shimmer" style="height: 154px; border-radius: 24px;"></div>
+      <div class="skeleton-shimmer" style="height: 154px; border-radius: 24px;"></div>
+    </div>
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 18px;">
+      <div class="skeleton-shimmer" style="height: 350px; border-radius: 24px;"></div>
+      <div class="skeleton-shimmer" style="height: 350px; border-radius: 24px;"></div>
+    </div>
+  </div>
+</div>
+
+<div class="st-shell">
+  <!-- Header -->
+  <div class="header st-fade-in">
+    <div class="header-left">
+      <button class="back-btn" id="back-btn" aria-label="Volver" onclick="window.location.href='perfil.html'">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#7B6EF6" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
+      </button>
+      <div>
+        <h1 class="header-title">Estadísticas</h1>
+        <p class="header-sub">Tu progreso académico en detalle</p>
+      </div>
+    </div>
+    <div style="display:flex; gap:10px; align-items:center;">
+      <button class="nav-btn" id="add-fake-data-btn" aria-label="Generar datos de prueba" style="padding:0 12px; font-size:12.5px; font-weight:700; color:var(--purple); background:var(--purple-tint); border:none; border-radius:12px; height:38px; cursor:pointer;">
+        Generar datos
+      </button>
+      <button class="nav-btn" id="add-session-btn" aria-label="Agregar sesión" style="padding:0 12px; font-size:12.5px; font-weight:700; color:#fff; background:var(--purple); border:none; border-radius:12px; height:38px; cursor:pointer;">
+        + Sesión
+      </button>
+    </div>
+    <div class="range-selector">
+      <button class="nav-btn" id="prev-btn" aria-label="Período anterior">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#7B6EF6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
+      </button>
+      <div style="position:relative;">
+        <button class="period-btn" id="period-btn">
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="#7B6EF6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+          <span id="period-label">Esta semana</span>
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#A6A2BC" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+        </button>
+        <div class="dropdown-menu" id="dropdown-menu">
+          <div class="dropdown-item" data-key="dia">Día</div>
+          <div class="dropdown-item active" data-key="semana">Semana</div>
+          <div class="dropdown-item" data-key="mes">Mes</div>
+          <div class="dropdown-item" data-key="anio">Año</div>
+          <div class="dropdown-item" data-key="personalizado">Personalizado</div>
+          <div class="custom-dates" id="custom-dates">
+            <label class="mini-label">Desde</label>
+            <input type="date" class="date-input" id="custom-start">
+            <label class="mini-label" style="margin-top:8px;">Hasta</label>
+            <input type="date" class="date-input" id="custom-end">
+          </div>
+        </div>
+      </div>
+      <button class="nav-btn" id="next-btn" aria-label="Período siguiente">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#7B6EF6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- Top stat cards -->
+  <div class="st-grid-top">
+    <!-- Tareas completadas -->
+    <div class="card stat-card st-fade-in st-scale-hover" style="background:linear-gradient(160deg,#F4F2FE 0%,#fff 70%);animation-delay:40ms;">
+      <div class="stat-icon-row">
+        <div class="icon-bubble" style="background:#F1EEFE;">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#7B6EF6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="4" rx="1" ry="1"></rect><path d="M4 5h2a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"></path><path d="M20 5h-2a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2z"></path><rect x="9" y="2" width="6" height="4" rx="1" ry="1"></rect><line x1="12" y1="11" x2="12" y2="17"></line><line x1="9" y1="14" x2="15" y2="14"></line></svg>
+        </div>
+        <span class="stat-label">Tareas completadas</span>
+      </div>
+      <div class="stat-big">
+        <span class="stat-num" id="tasks-completed">24</span>
+        <span class="stat-of" id="tasks-total-label">de 32</span>
+      </div>
+      <div class="progress-wrap">
+        <div class="progress-bar"><div class="progress-fill" id="tasks-bar" style="background:linear-gradient(90deg,#7B6EF6,#6355E8);width:75%;"></div></div>
+        <span class="progress-pct" id="tasks-pct" style="color:#7B6EF6;">75%</span>
+      </div>
+    </div>
+
+    <!-- Recordatorios cumplidos -->
+    <div class="card stat-card st-fade-in st-scale-hover" style="background:linear-gradient(160deg,#E4F8ED 0%,#fff 70%);animation-delay:100ms;">
+      <div class="stat-icon-row">
+        <div class="icon-bubble" style="background:#E4F8ED;border:1px solid #B8ECD1;">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#2FBE7A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
+        </div>
+        <span class="stat-label">Recordatorios cumplidos</span>
+      </div>
+      <div class="stat-big">
+        <span class="stat-num" id="rem-completed">18</span>
+        <span class="stat-of" id="rem-total-label">de 24</span>
+      </div>
+      <div class="progress-wrap">
+        <div class="progress-bar"><div class="progress-fill" id="rem-bar" style="background:#2FBE7A;width:75%;"></div></div>
+        <span class="progress-pct" id="rem-pct" style="color:#2FBE7A;">75%</span>
+      </div>
+    </div>
+
+    <!-- Horas de estudio -->
+    <div class="card stat-card st-fade-in st-scale-hover" style="background:linear-gradient(160deg,#EAF2FF 0%,#fff 70%);animation-delay:160ms;">
+      <div class="stat-icon-row" style="justify-content:space-between;">
+        <div style="display:flex;align-items:center;gap:14px;">
+          <div class="icon-bubble" style="background:#EAF2FF;border:1px solid #BFDBFE;">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#3E8EF7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+          </div>
+          <span class="stat-label">Horas de estudio</span>
+        </div>
+        <button id="add-session-btn" title="Registrar 30 min" style="width:30px;height:30px;border-radius:10px;border:none;background:#3E8EF7;color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+        </button>
+      </div>
+      <div style="margin-bottom:8px;"><span class="stat-num" id="study-hours">14h 30m</span></div>
+      <div style="font-size:13px;color:var(--ink-faint);font-weight:500;margin-bottom:6px;" id="period-phrase">esta semana</div>
+      <div class="sparkline-wrap">
+        <svg class="sparkline-svg" id="sparkline-svg" viewBox="0 0 200 40" preserveAspectRatio="none"></svg>
+      </div>
+    </div>
+  </div>
+
+  <!-- Charts row -->
+  <div class="st-grid-charts">
+    <!-- Bar chart -->
+    <div class="card chart-card st-fade-in" style="animation-delay:200ms;">
+      <h3 class="section-title">Horas de estudio por día</h3>
+      <div class="bar-chart-area">
+        <canvas id="bar-canvas" style="width:100%;height:280px;"></canvas>
+      </div>
+    </div>
+
+    <!-- Donut chart -->
+    <div class="card pie-card st-fade-in" style="animation-delay:260ms;">
+      <h3 class="section-title">Tareas por estado</h3>
+      <div class="donut-row">
+        <div class="donut-wrap">
+          <svg id="donut-svg" viewBox="0 0 190 190" width="190" height="190"></svg>
+          <div class="donut-center">
+            <span class="donut-total" id="donut-total">32</span>
+            <span class="donut-label">Total</span>
+          </div>
+        </div>
+        <div class="legend" id="donut-legend"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bottom row -->
+  <div class="st-grid-bottom">
+    <!-- Subjects -->
+    <div class="card subjects-card st-fade-in" style="animation-delay:320ms;">
+      <div class="subjects-header">
+        <h3 class="section-title" style="margin:0;">Materias</h3>
+        <div class="icon-bubble" style="background:#F1EEFE;width:38px;height:38px;border-radius:14px;">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#7B6EF6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="4" rx="1"></rect><path d="M4 5h16v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"></path><line x1="12" y1="11" x2="12" y2="17"></line><line x1="9" y1="14" x2="15" y2="14"></line></svg>
+        </div>
+      </div>
+      <div class="subjects-list" id="subjects-list"></div>
+    </div>
+
+    <!-- Summary -->
+    <div class="card summary-card st-fade-in" style="animation-delay:380ms;">
+      <h3 class="section-title">Resumen semanal</h3>
+      <div class="summary-rows" id="summary-rows"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Bottom nav -->
+<nav class="bottom-nav">
+  <div class="bottom-nav-inner">
+    <button class="nav-item" onclick="window.location.href='studytime-dashboard.html'">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>
+      Inicio
+    </button>
+    <button class="nav-item" onclick="window.location.href='studytime-calendario.html'">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+      Calendario
+    </button>
+    <button class="nav-fab" onclick="window.location.href='mis-materias.html'" aria-label="Agregar">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+    </button>
+    <button class="nav-item" onclick="window.location.href='studytime-tareas.html'">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"></path><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg>
+      Tareas
+    </button>
+    <button class="nav-item active" onclick="window.location.href='perfil.html'">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8"></path></svg>
+      Perfil
+    </button>
+  </div>
+</nav>
+
+<script>
+// ─── helpers ────────────────────────────────────────────────────────────────
+const iso = d => { const x=new Date(d); x.setHours(0,0,0,0); return x.toISOString().slice(0,10); };
+const addDays = (d,n) => { const x=new Date(d); x.setDate(x.getDate()+n); return x; };
+const startOfDay = d => { const x=new Date(d); x.setHours(0,0,0,0); return x; };
+const mondayOf = d => { const x=startOfDay(d); const day=x.getDay(); const diff=day===0?-6:1-day; return addDays(x,diff); };
+const fmtHM = m => { const h=Math.floor(m/60); const min=Math.round(m%60); if(h<=0) return `${min}m`; if(min===0) return `${h}h`; return `${h}h ${min}m`; };
+
+const DAY_ABBR = ['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'];
+const MONTH_ABBR = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+const MONTH_FULL = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+
+// ─── Load real data from StudyTimeDB ────────────────────────────────────
+function loadData() {
+  // Sessions from DB: [{id, date, minutes, subjectId}]
+  const rawSessions = StudyTimeDB.getSessions();
+  const sessions = rawSessions.map(s => ({ date: s.date, minutes: s.minutes, subject: String(s.subjectId) }));
+
+  // Tasks from DB: [{id, nombre, materia, fecha, done}]
+  const rawTasks = StudyTimeDB.getTasks();
+  const today = startOfDay(new Date());
+  const tasks = rawTasks.map(t => ({
+    id: String(t.id),
+    dueDate: t.fecha,
+    status: t.done ? 'completada' : (new Date(t.fecha + 'T00:00:00') < today ? 'vencida' : 'pendiente')
+  }));
+
+  // Reminders from DB: [{id, title, date, completed, active}]
+  const rawReminders = StudyTimeDB.getReminders();
+  const reminders = rawReminders.map(r => ({ id: String(r.id), date: r.date, completed: r.completed }));
+
+  // Subjects from DB: [{id, name, progress, color}]
+  const rawSubjects = StudyTimeDB.getSubjects();
+  const subjects = rawSubjects.map(s => ({ id: String(s.id), name: s.name, progress: s.progress || 0 }));
+
+  return { sessions, tasks, reminders, subjects };
+}
+
+let { sessions, tasks, reminders, subjects } = loadData();
+
+// ─── range logic ─────────────────────────────────────────────────────────────
+let rangeType = 'semana';
+let anchor = new Date();
+
+function rangeFor(type){
+  const today=startOfDay(new Date());
+  switch(type){
+    case 'dia': return [startOfDay(anchor),startOfDay(anchor)];
+    case 'semana': { const s=mondayOf(anchor); return [s,addDays(s,6)]; }
+    case 'mes': { const s=new Date(anchor.getFullYear(),anchor.getMonth(),1); const e=new Date(anchor.getFullYear(),anchor.getMonth()+1,0); return [s,e]; }
+    case 'anio': { return [new Date(anchor.getFullYear(),0,1),new Date(anchor.getFullYear(),11,31)]; }
+    case 'personalizado': {
+      const s=document.getElementById('custom-start').value;
+      const e=document.getElementById('custom-end').value;
+      return [startOfDay(new Date(s||iso(new Date()))),startOfDay(new Date(e||iso(new Date())))];
+    }
+    default: { const s=mondayOf(anchor); return [s,addDays(s,6)]; }
+  }
+}
+
+function formatLabel(type,[start,end]){
+  if(type==='dia') return `${['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado','Domingo'][(start.getDay()+6)%7]}, ${start.getDate()} ${MONTH_ABBR[start.getMonth()]} ${start.getFullYear()}`;
+  if(type==='mes') return `${MONTH_FULL[start.getMonth()]} ${start.getFullYear()}`;
+  if(type==='anio') return `${start.getFullYear()}`;
+  const sm=start.getMonth()===end.getMonth();
+  const sy=start.getFullYear()===end.getFullYear();
+  if(sm&&sy) return `${start.getDate()} – ${end.getDate()} ${MONTH_ABBR[end.getMonth()]}, ${end.getFullYear()}`;
+  if(sy) return `${start.getDate()} ${MONTH_ABBR[start.getMonth()]} – ${end.getDate()} ${MONTH_ABBR[end.getMonth()]}, ${end.getFullYear()}`;
+  return `${start.getDate()} ${MONTH_ABBR[start.getMonth()]} ${start.getFullYear()} – ${end.getDate()} ${MONTH_ABBR[end.getMonth()]} ${end.getFullYear()}`;
+}
+
+function shiftAnchor(dir){
+  switch(rangeType){
+    case 'dia': anchor=addDays(anchor,dir); break;
+    case 'semana': anchor=addDays(anchor,dir*7); break;
+    case 'mes': anchor=new Date(anchor.getFullYear(),anchor.getMonth()+dir,1); break;
+    case 'anio': anchor=new Date(anchor.getFullYear()+dir,0,1); break;
+  }
+}
+
+function computeStats(){
+  const [start,end]=rangeFor(rangeType);
+  const startISO=iso(start), endISO=iso(end);
+  const inRange=d=>d>=startISO&&d<=endISO;
+  const tasksR=tasks.filter(t=>inRange(t.dueDate));
+  const remsR=reminders.filter(r=>inRange(r.date));
+  const sessR=sessions.filter(s=>inRange(s.date));
+  const tc=tasksR.filter(t=>t.status==='completada').length;
+  const tp=tasksR.filter(t=>t.status==='pendiente').length;
+  const tv=tasksR.filter(t=>t.status==='vencida').length;
+  const tt=tasksR.length;
+  const rc=remsR.filter(r=>r.completed).length;
+  const rt=remsR.length;
+  const totalMin=sessR.reduce((a,s)=>a+s.minutes,0);
+  const productivity=tt>0?Math.round(tc/tt*100):0;
+
+  // bar data
+  const byDate={};
+  sessions.forEach(s=>{byDate[s.date]=(byDate[s.date]||0)+s.minutes;});
+  let barData=[];
+  const nDays=Math.round((end-start)/86400000)+1;
+  if(rangeType==='dia'){
+    barData=[{label:DAY_ABBR[(start.getDay()+6)%7],minutes:byDate[iso(start)]||0}];
+  } else if(rangeType==='semana'||(rangeType==='personalizado'&&nDays<=8)){
+    for(let i=0;i<nDays;i++){const d=addDays(start,i);barData.push({label:DAY_ABBR[(d.getDay()+6)%7],minutes:byDate[iso(d)]||0});}
+  } else if(rangeType==='mes'||(rangeType==='personalizado'&&nDays<=62)){
+    let cur=new Date(start),wk=1;
+    while(cur<=end){
+      const we=new Date(Math.min(addDays(cur,6).getTime(),end.getTime()));
+      let sum=0;let d=new Date(cur);while(d<=we){sum+=byDate[iso(d)]||0;d=addDays(d,1);}
+      barData.push({label:`Sem ${wk}`,minutes:sum});cur=addDays(we,1);wk++;
+    }
+  } else if(rangeType==='anio'){
+    const y=start.getFullYear();
+    for(let m=0;m<12;m++){
+      let sum=0;Object.keys(byDate).forEach(k=>{const kd=new Date(k);if(kd.getFullYear()===y&&kd.getMonth()===m)sum+=byDate[k];});
+      barData.push({label:MONTH_ABBR[m],minutes:sum});
+    }
+  } else {
+    let cur=new Date(start.getFullYear(),start.getMonth(),1);
+    while(cur<=end){
+      let sum=0;Object.keys(byDate).forEach(k=>{const kd=new Date(k);if(kd.getFullYear()===cur.getFullYear()&&kd.getMonth()===cur.getMonth())sum+=byDate[k];});
+      barData.push({label:`${MONTH_ABBR[cur.getMonth()]} ${String(cur.getFullYear()).slice(2)}`,minutes:sum});
+      cur=new Date(cur.getFullYear(),cur.getMonth()+1,1);
+    }
+  }
+  const barHours=barData.map(b=>({...b,hours:+(b.minutes/60).toFixed(2)}));
+
+  // streak
+  let streak=0,cursor=startOfDay(new Date());
+  if(!byDate[iso(cursor)]) cursor=addDays(cursor,-1);
+  while(byDate[iso(cursor)]>0){streak++;cursor=addDays(cursor,-1);}
+
+  const best=[...subjects].sort((a,b)=>b.progress-a.progress)[0];
+  const worst=[...subjects].sort((a,b)=>a.progress-b.progress)[0];
+
+  return {tc,tp,tv,tt,rc,rt,totalMin,productivity,barHours,streak,best,worst};
+}
+
+// ─── rendering ──────────────────────────────────────────────────────────────
+function renderStats(){
+  const range=rangeFor(rangeType);
+  const st=computeStats();
+  const periodPhrases={dia:'hoy',semana:'esta semana',mes:'este mes',anio:'este año',personalizado:'en este período'};
+
+  // update label
+  document.getElementById('period-label').textContent=formatLabel(rangeType,range);
+  document.getElementById('period-phrase').textContent=periodPhrases[rangeType]||'en este período';
+
+  // tasks
+  document.getElementById('tasks-completed').textContent=st.tc;
+  document.getElementById('tasks-total-label').textContent=`de ${st.tt}`;
+  const tpct=st.tt?Math.round(st.tc/st.tt*100):0;
+  document.getElementById('tasks-bar').style.width=tpct+'%';
+  document.getElementById('tasks-pct').textContent=tpct+'%';
+
+  // reminders
+  document.getElementById('rem-completed').textContent=st.rc;
+  document.getElementById('rem-total-label').textContent=`de ${st.rt}`;
+  const rpct=st.rt?Math.round(st.rc/st.rt*100):0;
+  document.getElementById('rem-bar').style.width=rpct+'%';
+  document.getElementById('rem-pct').textContent=rpct+'%';
+
+  // hours
+  document.getElementById('study-hours').textContent=fmtHM(st.totalMin);
+
+  // sparkline
+  drawSparkline(st.barHours.slice(-12));
+
+  // bar chart
+  drawBarChart(st.barHours);
+
+  // donut
+  drawDonut(st.tc,st.tp,st.tv,st.tt);
+
+  // subjects
+  renderSubjects();
+
+  // summary
+  renderSummary(st,periodPhrases[rangeType]||'en este período');
+}
+
+function drawSparkline(data){
+  const svg=document.getElementById('sparkline-svg');
+  if(!data.length){svg.innerHTML='';return;}
+  const maxH=Math.max(...data.map(d=>d.hours),0.1);
+  const W=200,H=40,pad=2;
+  const pts=data.map((d,i)=>{
+    const x=pad+i*(W-2*pad)/(data.length-1||1);
+    const y=H-pad-(d.hours/maxH)*(H-2*pad);
+    return [x,y];
+  });
+  const path='M'+pts.map(p=>p.join(',')).join('L');
+  const fill=path+`L${pts[pts.length-1][0]},${H}L${pts[0][0]},${H}Z`;
+  svg.innerHTML=`
+    <defs><linearGradient id="spFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#3E8EF7" stop-opacity=".35"/><stop offset="100%" stop-color="#3E8EF7" stop-opacity="0"/></linearGradient></defs>
+    <path d="${fill}" fill="url(#spFill)"/>
+    <path d="${path}" fill="none" stroke="#3E8EF7" stroke-width="2"/>
+  `;
+}
+
+function drawBarChart(data){
+  const canvas=document.getElementById('bar-canvas');
+  canvas.width=canvas.offsetWidth*window.devicePixelRatio||600;
+  canvas.height=280*window.devicePixelRatio||280;
+  canvas.style.width='100%'; canvas.style.height='280px';
+  const ctx=canvas.getContext('2d');
+  const dpr=window.devicePixelRatio||1;
+  ctx.scale(dpr,dpr);
+  const W=canvas.offsetWidth,H=280;
+  const pad={top:22,right:8,bottom:30,left:36};
+  const cW=W-pad.left-pad.right,cH=H-pad.top-pad.bottom;
+  ctx.clearRect(0,0,W,H);
+  if(!data.length) return;
+  const maxH=Math.max(...data.map(d=>d.hours),1);
+  const barW=Math.min(38,cW/data.length*0.6);
+  const gap=cW/data.length;
+  // y axis ticks
+  ctx.fillStyle='#A6A2BC';ctx.font=`500 12px 'Plus Jakarta Sans',sans-serif`;ctx.textAlign='right';
+  for(let i=0;i<=4;i++){
+    const v=(maxH*i/4);
+    const y=pad.top+cH-cH*i/4;
+    ctx.fillText(`${v.toFixed(1)}h`,pad.left-6,y+4);
+    ctx.strokeStyle='#EFEDF9';ctx.lineWidth=1;
+    ctx.beginPath();ctx.moveTo(pad.left,y);ctx.lineTo(pad.left+cW,y);ctx.stroke();
+  }
+  // bars
+  data.forEach((d,i)=>{
+    const x=pad.left+gap*i+(gap-barW)/2;
+    const bH=d.hours/maxH*cH;
+    const y=pad.top+cH-bH;
+    ctx.fillStyle=i%2===0?'#B7ADFB':'#7B6EF6';
+    const r=Math.min(8,bH/2);
+    ctx.beginPath();
+    ctx.moveTo(x+r,y);ctx.lineTo(x+barW-r,y);ctx.arcTo(x+barW,y,x+barW,y+r,r);
+    ctx.lineTo(x+barW,y+bH);ctx.lineTo(x,y+bH);ctx.lineTo(x,y+r);ctx.arcTo(x,y,x+r,y,r);
+    ctx.closePath();ctx.fill();
+    // x label
+    ctx.fillStyle='#A6A2BC';ctx.textAlign='center';
+    ctx.fillText(d.label,x+barW/2,H-6);
+  });
+}
+
+function drawDonut(tc,tp,tv,tt){
+  const svg=document.getElementById('donut-svg');
+  document.getElementById('donut-total').textContent=tt;
+  const data=[{v:tc,c:'#2FBE7A',n:'Completadas'},{v:tp,c:'#F5B93D',n:'Pendientes'},{v:tv,c:'#F1685E',n:'Vencidas'}];
+  const total=data.reduce((a,d)=>a+d.value,0)||1;
+  const cx=95,cy=95,r=90,ri=62;
+  let startAngle=-Math.PI/2;
+  let paths='';
+  data.forEach(d=>{
+    if(d.v<=0)return;
+    const angle=(d.v/tt)*Math.PI*2;
+    const endAngle=startAngle+angle;
+    const la=angle>Math.PI?1:0;
+    const x1=cx+r*Math.cos(startAngle),y1=cy+r*Math.sin(startAngle);
+    const x2=cx+r*Math.cos(endAngle),y2=cy+r*Math.sin(endAngle);
+    const x3=cx+ri*Math.cos(endAngle),y3=cy+ri*Math.sin(endAngle);
+    const x4=cx+ri*Math.cos(startAngle),y4=cy+ri*Math.sin(startAngle);
+    paths+=`<path d="M${x1},${y1} A${r},${r} 0 ${la},1 ${x2},${y2} L${x3},${y3} A${ri},${ri} 0 ${la},0 ${x4},${y4} Z" fill="${d.c}"/>`;
+    startAngle=endAngle+0.04;
+  });
+  svg.innerHTML=paths;
+
+  const legend=document.getElementById('donut-legend');
+  legend.innerHTML=data.map(d=>`
+    <div class="legend-item">
+      <span class="legend-dot" style="background:${d.c}"></span>
+      <div>
+        <div class="legend-name">${d.n}</div>
+        <div class="legend-val">${d.v} <span class="legend-pct">(${tt?Math.round(d.v/tt*100):0}%)</span></div>
+      </div>
+    </div>
+  `).join('');
+}
+
+function renderSubjects(){
+  const list=document.getElementById('subjects-list');
+  list.innerHTML=subjects.map(s=>`
+    <div class="subject-row">
+      <div class="subj-name-row"><span class="subj-name">${s.name}</span><span class="subj-pct">${s.progress}%</span></div>
+      <div class="progress-bar"><div class="progress-fill" style="background:#7B6EF6;width:${s.progress}%;"></div></div>
+    </div>
+  `).join('');
+}
+
+function renderSummary(st,phrase){
+  const rows=[
+    {icon:'<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#7B6EF6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>',bg:'#F1EEFE',text:`Completaste <b>${st.tc}</b> tareas ${phrase}.`},
+    {icon:'<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#2FBE7A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>',bg:'#E4F8ED',text:`Estudiaste un total de <b>${fmtHM(st.totalMin)}</b>.`},
+    {icon:'<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#F5B93D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"></path></svg>',bg:'#FDF3DE',text:`Tu productividad fue de <b>${st.productivity}%</b>.`},
+    {icon:'<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#F97316" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"></path></svg>',bg:'#FFEEE0',text:st.streak>0?`¡Lograste mantener una racha de <b>${st.streak}</b> día${st.streak===1?'':'s'}!`:'Aún no inicias una racha de estudio — ¡hoy es un buen día!'},
+    {icon:'<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#2FBE7A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"></path></svg>',bg:'#E4F8ED',text:`Tu mejor avance es en <b>${st.best.name}</b> (${st.best.progress}%).`},
+    {icon:'<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#F1685E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>',bg:'#FDECEA',text:`Refuerza <b>${st.worst.name}</b> (${st.worst.progress}%).`},
+  ];
+  document.getElementById('summary-rows').innerHTML=rows.map(r=>`
+    <div class="summary-row">
+      <span class="summary-icon" style="background:${r.bg}">${r.icon}</span>
+      <p class="summary-text">${r.text}</p>
+    </div>
+  `).join('');
+}
+
+// ─── dropdown & navigation ───────────────────────────────────────────────────
+const dropdown=document.getElementById('dropdown-menu');
+const periodBtn=document.getElementById('period-btn');
+const customDates=document.getElementById('custom-dates');
+
+periodBtn.addEventListener('click',()=>dropdown.classList.toggle('open'));
+document.addEventListener('click',e=>{ if(!e.target.closest('#dropdown-menu')&&!e.target.closest('#period-btn')) dropdown.classList.remove('open'); });
+
+document.querySelectorAll('.dropdown-item[data-key]').forEach(item=>{
+  item.addEventListener('click',()=>{
+    rangeType=item.dataset.key;
+    document.querySelectorAll('.dropdown-item').forEach(i=>i.classList.remove('active'));
+    item.classList.add('active');
+    customDates.classList.toggle('show',rangeType==='personalizado');
+    document.getElementById('prev-btn').style.display=rangeType==='personalizado'?'none':'flex';
+    document.getElementById('next-btn').style.display=rangeType==='personalizado'?'none':'flex';
+    if(rangeType!=='personalizado') dropdown.classList.remove('open');
+    renderStats();
+  });
+});
+
+document.getElementById('prev-btn').addEventListener('click',()=>{shiftAnchor(-1);renderStats();});
+document.getElementById('next-btn').addEventListener('click',()=>{shiftAnchor(1);renderStats();});
+document.getElementById('custom-start').addEventListener('change',renderStats);
+document.getElementById('custom-end').addEventListener('change',renderStats);
+
+// init custom dates
+document.getElementById('custom-start').value=iso(addDays(new Date(),-6));
+document.getElementById('custom-end').value=iso(new Date());
+
+document.getElementById('add-session-btn').addEventListener('click',()=>{
+  openSessionModal();
+});
+
+// initial render + resize
+renderStats();
+window.addEventListener('resize',()=>{const s=computeStats();drawBarChart(s.barHours);});
+
+// ─── Cross-tab sync ────────────────────────────────────────────────────
+document.addEventListener('studytime:refresh', () => {
+  const fresh = loadData();
+  sessions = fresh.sessions;
+  tasks = fresh.tasks;
+  reminders = fresh.reminders;
+  subjects = fresh.subjects;
+  renderStats();
+});
+
+// ─── Session modal ────────────────────────────────────────────────────
+function openSessionModal() {
+  // Build subject options from real DB
+  const dbSubjects = StudyTimeDB.getSubjects();
+  const options = dbSubjects.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+  const todayISO = new Date().toISOString().slice(0, 10);
+
+  const modal = document.createElement('div');
+  modal.id = 'session-modal-overlay';
+  modal.style.cssText = `position:fixed;inset:0;background:rgba(31,27,58,0.55);backdrop-filter:blur(4px);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px;`;
+  modal.innerHTML = `
+    <div style="background:#fff;border-radius:24px;padding:28px 24px;width:100%;max-width:400px;box-shadow:0 24px 60px -16px rgba(76,63,168,0.45);">
+      <h3 style="font-size:18px;font-weight:800;margin:0 0 4px;color:#1F1B3A;">Registrar sesión de estudio</h3>
+      <p style="font-size:13.5px;color:#6E6A85;margin:0 0 22px;">Agrega una sesión para mejorar tus estadísticas.</p>
+
+      <label style="font-size:12px;font-weight:700;color:#6E6A85;text-transform:uppercase;letter-spacing:.4px;">Materia</label>
+      <select id="sess-subject" style="width:100%;padding:12px 14px;border-radius:12px;border:1.5px solid #EFEDF9;font-size:14px;font-family:inherit;margin:6px 0 16px;background:#FAFAFD;outline:none;">
+        ${options}
+      </select>
+
+      <label style="font-size:12px;font-weight:700;color:#6E6A85;text-transform:uppercase;letter-spacing:.4px;">Fecha</label>
+      <input type="date" id="sess-date" value="${todayISO}" style="width:100%;padding:12px 14px;border-radius:12px;border:1.5px solid #EFEDF9;font-size:14px;font-family:inherit;margin:6px 0 16px;background:#FAFAFD;outline:none;">
+
+      <label style="font-size:12px;font-weight:700;color:#6E6A85;text-transform:uppercase;letter-spacing:.4px;">Duración (minutos)</label>
+      <input type="number" id="sess-minutes" value="60" min="5" max="480" step="5" style="width:100%;padding:12px 14px;border-radius:12px;border:1.5px solid #EFEDF9;font-size:14px;font-family:inherit;margin:6px 0 24px;background:#FAFAFD;outline:none;">
+
+      <div style="display:flex;gap:10px;">
+        <button id="sess-cancel" style="flex:1;padding:13px;border-radius:999px;border:1.5px solid #EFEDF9;font-size:14px;font-weight:700;font-family:inherit;cursor:pointer;background:#fff;color:#6E6A85;">Cancelar</button>
+        <button id="sess-save" style="flex:2;padding:13px;border-radius:999px;border:none;font-size:14px;font-weight:700;font-family:inherit;cursor:pointer;background:linear-gradient(135deg,#7B6EF6,#6355E8);color:#fff;box-shadow:0 10px 24px -10px rgba(107,70,224,.5);">Guardar sesión</button>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(modal);
+
+  modal.querySelector('#sess-cancel').onclick = () => modal.remove();
+  modal.addEventListener('click', (e) => { if (e.target === modal) modal.remove(); });
+
+  modal.querySelector('#sess-save').onclick = () => {
+    const subjectId = parseInt(modal.querySelector('#sess-subject').value);
+    const date = modal.querySelector('#sess-date').value;
+    const minutes = parseInt(modal.querySelector('#sess-minutes').value);
+    if (!date || !minutes || minutes < 1) return;
+
+    StudyTimeDB.saveSession({ date, minutes, subjectId });
+    modal.remove();
+
+    // Reload data and re-render
+    const fresh = loadData();
+    sessions = fresh.sessions;
+    tasks = fresh.tasks;
+    reminders = fresh.reminders;
+    subjects = fresh.subjects;
+    renderStats();
+  };
+}
+
+// ─── Generar datos ficticios ───────────────────────────────────────────
+document.getElementById('add-fake-data-btn').addEventListener('click', () => {
+  const today = startOfDay(new Date());
+  const subjects = StudyTimeDB.getSubjects();
+  if (subjects.length === 0) return alert('Debes tener al menos una materia creada.');
+  
+  // Generar 120 días de sesiones
+  for (let i = 120; i > 0; i--) {
+    const d = addDays(today, -i);
+    if (Math.random() > 0.15) {
+      StudyTimeDB.saveSession({
+        date: iso(d),
+        minutes: Math.round((30 + Math.random() * 180) / 5) * 5,
+        subjectId: subjects[Math.floor(Math.random() * subjects.length)].id
+      });
+    }
+  }
+  
+  // Generar tareas pasadas
+  let tid = Date.now();
+  for (let i = 120; i > 0; i--) {
+    const d = addDays(today, -i);
+    const n = Math.random() < 0.65 ? 1 : Math.random() < 0.5 ? 2 : 0;
+    for (let t = 0; t < n; t++) {
+      StudyTimeDB.saveTask({
+        id: tid++,
+        nombre: 'Tarea generada ' + tid,
+        materia: subjects[Math.floor(Math.random() * subjects.length)].name,
+        fecha: iso(d),
+        label: 'Pasada',
+        done: Math.random() < 0.78
+      });
+    }
+  }
+
+  // Reload data and re-render
+  const fresh = loadData();
+  sessions = fresh.sessions;
+  tasks = fresh.tasks;
+  reminders = fresh.reminders;
+  subjects = fresh.subjects;
+  renderStats();
+});
+
+
+
+// Skeleton fadeout
+window.addEventListener('DOMContentLoaded', () => {
+  const loader = document.getElementById('skeleton-container');
+  if (loader) {
+    setTimeout(() => {
+      loader.style.opacity = '0';
+      setTimeout(() => loader.remove(), 300);
+    }, 600);
+  }
+});
+</script>
+</body>
+</html>

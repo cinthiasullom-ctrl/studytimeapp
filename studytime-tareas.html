@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>StudyTime - Mis tareas</title>
+<script src="studytime-db.js"></script>
+
+<link href="https://cdnjs.cloudflare.com/ajax/libs/twitter-bootstrap/5.3.3/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+
+<style>
+  :root{
+    --purple-deep:#7c5cf0;
+    --purple-mid:#8b6ff0;
+    --purple-light:#a98cf5;
+    --purple-pale:#efe9fd;
+    --ink:#241f3d;
+    --muted:#8f8aa3;
+    --faint:#c7c2d9;
+    --yellow:#d99b1f;
+    --green:#2b9f63;
+    --blue:#3a86e0;
+    --danger:#f0546a;
+    --card-bg:#ffffff;
+  }
+
+  *{ box-sizing:border-box; }
+
+  html,body{
+    margin:0;
+    min-height:100%;
+    font-family:'Nunito', sans-serif;
+    background: linear-gradient(160deg,#f5f2fd 0%, #ece6fb 100%);
+    color:var(--ink);
+  }
+
+  .icon{
+    width:1em; height:1em;
+    display:inline-block;
+    vertical-align:middle;
+    fill:none;
+    stroke:currentColor;
+    stroke-width:2;
+    stroke-linecap:round;
+    stroke-linejoin:round;
+  }
+  .icon.filled{ fill:currentColor; stroke:none; }
+
+  .app-stage{
+    min-height:100vh;
+    display:flex;
+    justify-content:center;
+    padding: 28px 16px 40px 16px;
+  }
+
+  .app-shell{
+    width:100%;
+    max-width:420px;
+    display:flex;
+    flex-direction:column;
+    gap:18px;
+    position:relative;
+  }
+
+  /* Header */
+  .top-bar{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    position:relative;
+  }
+
+  .icon-btn{
+    width:42px; height:42px;
+    border-radius:14px;
+    border:none;
+    background:#fff;
+    display:flex; align-items:center; justify-content:center;
+    font-size:1.2rem;
+    color:var(--ink);
+    box-shadow: 0 6px 16px -6px rgba(90,60,180,0.15);
+    transition: transform 0.15s ease;
+    flex-shrink:0;
+    position:relative;
+  }
+  .icon-btn:hover{ transform: translateY(-2px); }
+  .icon-btn:active{ transform: translateY(0) scale(0.96); }
+
+  .bell-dot{
+    position:absolute;
+    top:8px; right:9px;
+    width:9px; height:9px;
+    border-radius:50%;
+    background: var(--danger);
+    border:2px solid #fff;
+  }
+
+  .page-title{
+    font-family:'Baloo 2', sans-serif;
+    font-weight:800;
+    font-size:1.2rem;
+    margin:0;
+    position:absolute;
+    left:50%;
+    transform:translateX(-50%);
+  }
+
+  /* Tabs */
+  .tabs-switch{
+    background:#eee7fb;
+    border-radius:16px;
+    padding:5px;
+    display:flex;
+    gap:4px;
+  }
+  .tab-btn{
+    flex:1;
+    border:none;
+    background:none;
+    padding:11px 10px;
+    border-radius:12px;
+    font-weight:800;
+    font-size:0.92rem;
+    color:var(--muted);
+    transition: all 0.2s ease;
+  }
+  .tab-btn.active{
+    background: linear-gradient(135deg, var(--purple-mid), var(--purple-deep));
+    color:#fff;
+    box-shadow: 0 8px 18px -8px rgba(124,92,240,0.55);
+  }
+
+  /* Lista de tareas */
+  .task-card{
+    background:var(--card-bg);
+    border-radius:16px;
+    padding:16px;
+    display:flex;
+    align-items:flex-start;
+    gap:14px;
+    box-shadow: 0 6px 16px -12px rgba(90,60,180,0.18);
+    cursor:pointer;
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+  }
+  .task-card:hover{
+    transform: translateY(-2px);
+    box-shadow: 0 10px 22px -10px rgba(90,60,180,0.28);
+  }
+
+  .task-checkbox{
+    width:24px; height:24px;
+    border-radius:50%;
+    border:2px solid #d9d0f7;
+    flex-shrink:0;
+    margin-top:2px;
+    display:flex; align-items:center; justify-content:center;
+    transition: all 0.15s ease;
+    background:#fff;
+  }
+  .task-checkbox .icon{ width:0.75em; height:0.75em; display:none; }
+  .task-checkbox.checked{
+    background: linear-gradient(135deg, var(--purple-mid), var(--purple-deep));
+    border-color:var(--purple-deep);
+    color:#fff;
+  }
+  .task-checkbox.checked .icon{ display:block; }
+
+  .task-body{ flex:1; min-width:0; }
+  .task-body .t-name{
+    font-weight:800;
+    font-size:0.96rem;
+    margin-bottom:6px;
+    transition: color 0.15s ease, text-decoration 0.15s ease;
+  }
+  .task-body .t-name.done{
+    color:var(--muted);
+    text-decoration:line-through;
+  }
+  .task-meta{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    gap:8px;
+  }
+  .t-subject{
+    font-weight:700;
+    font-size:0.84rem;
+  }
+  .t-due{
+    font-weight:700;
+    font-size:0.84rem;
+    flex-shrink:0;
+  }
+  .t-due.today{ color:var(--danger); }
+  .t-due.upcoming{ color:var(--muted); }
+
+  .subj-math{ color:var(--purple-deep); }
+  .subj-hist{ color:var(--yellow); }
+  .subj-bio{ color:var(--green); }
+  .subj-ing{ color:var(--blue); }
+
+  .empty-state{
+    text-align:center;
+    padding:50px 20px;
+    color:var(--muted);
+    font-weight:600;
+  }
+  .empty-state .icon{ width:2.4rem; height:2.4rem; color:var(--faint); margin-bottom:10px; }
+
+  /* Botón flotante añadir */
+  .fab-add{
+    position:fixed;
+    right:24px;
+    bottom:96px;
+    width:56px; height:56px;
+    border-radius:50%;
+    background: linear-gradient(135deg, var(--purple-mid), var(--purple-deep));
+    color:#fff;
+    border:none;
+    display:flex; align-items:center; justify-content:center;
+    font-size:1.7rem;
+    box-shadow: 0 16px 30px -10px rgba(124,92,240,0.6);
+    z-index:1050;
+    transition: transform 0.15s ease;
+  }
+  .fab-add:hover{ transform: scale(1.08); }
+  .fab-add:active{ transform: scale(0.96); }
+
+  /* Bottom nav */
+  .bottom-nav{
+    background:#fff;
+    border-radius:24px;
+    padding:12px 10px;
+    display:flex;
+    justify-content:space-around;
+    align-items:center;
+    box-shadow: 0 -6px 24px -10px rgba(90,60,180,0.2), 0 10px 24px -12px rgba(90,60,180,0.15);
+    margin-top:2px;
+    position:sticky;
+    bottom:12px;
+  }
+  .nav-item{
+    display:flex; flex-direction:column; align-items:center; gap:3px;
+    color:var(--muted); font-size:0.72rem; font-weight:700;
+    background:none; border:none; padding:4px 8px;
+  }
+  .nav-item .icon{ font-size:1.3rem; }
+  .nav-item.active{ color:var(--purple-deep); }
+  .nav-fab{
+    width:52px; height:52px; border-radius:50%;
+    background: linear-gradient(135deg, var(--purple-mid), var(--purple-deep));
+    color:#fff; display:flex; align-items:center; justify-content:center;
+    font-size:1.6rem; box-shadow: 0 10px 22px -8px rgba(124,92,240,0.6);
+    margin-top:-28px; border:none; transition: transform 0.15s ease;
+  }
+  .nav-fab:hover{ transform: scale(1.06); }
+
+  /* Modal tarea */
+  .modal-content.task-modal{
+    border-radius:26px;
+    border:none;
+    overflow:hidden;
+    box-shadow: 0 30px 60px -15px rgba(60,40,120,0.4);
+  }
+  .task-modal .modal-header{
+    background: linear-gradient(135deg, var(--purple-mid), var(--purple-deep));
+    border:none; color:#fff; padding:24px 24px 20px 24px; position:relative;
+  }
+  .task-modal .modal-header::after{
+    content:""; position:absolute; bottom:-1px; left:0; right:0;
+    height:22px; background:#fff; border-radius:22px 22px 0 0;
+  }
+  .task-modal .modal-title{
+    font-family:'Baloo 2', sans-serif; font-weight:800; font-size:1.25rem;
+  }
+  .task-modal .btn-close{ filter: brightness(0) invert(1); }
+  .task-modal .modal-body{ padding:12px 24px 24px 24px; }
+
+  .form-label{ font-weight:700; font-size:0.85rem; color:var(--muted); }
+  .form-control.tsk-input, .form-select.tsk-input{
+    border-radius:14px;
+    border:2px solid #ece6fb;
+    padding:0.7rem 0.9rem;
+    font-weight:600;
+  }
+  .form-control.tsk-input:focus, .form-select.tsk-input:focus{
+    border-color:var(--purple-mid);
+    box-shadow: 0 0 0 4px rgba(139,111,240,0.15);
+  }
+
+  .btn-save-task{
+    background: linear-gradient(135deg, var(--purple-mid), var(--purple-deep));
+    border:none; color:#fff; font-weight:700; padding:13px;
+    border-radius:999px; box-shadow: 0 14px 26px -10px rgba(124,92,240,0.55);
+    width:100%;
+  }
+  .btn-save-task:hover{ color:#fff; opacity:0.95; }
+
+  .btn-delete-task{
+    background:#fff0f2; color:var(--danger); border:none; font-weight:700;
+    padding:13px; border-radius:999px; width:100%; margin-top:10px;
+  }
+  .btn-delete-task:hover{ background:#ffe1e5; }
+
+  /* Toast */
+  .toast-custom{
+    position:fixed; top:20px; left:50%;
+    transform: translateX(-50%) translateY(-20px);
+    background:#fff; border-radius:16px; padding:14px 18px;
+    box-shadow: 0 20px 40px -14px rgba(60,40,120,0.3);
+    display:flex; align-items:center; gap:12px;
+    max-width:360px; width:calc(100% - 32px); z-index:1090;
+    opacity:0; pointer-events:none;
+    transition: opacity 0.3s ease, transform 0.3s ease;
+  }
+  .toast-custom.show{
+    opacity:1; transform: translateX(-50%) translateY(0); pointer-events:auto;
+  }
+  .toast-custom .toast-icon{
+    width:38px; height:38px; border-radius:12px;
+    background:var(--purple-pale); color:var(--purple-deep);
+    display:flex; align-items:center; justify-content:center;
+    font-size:1.15rem; flex-shrink:0;
+  }
+  .toast-custom .toast-text h6{ margin:0; font-weight:800; font-size:0.9rem; }
+  .toast-custom .toast-text p{ margin:0; color:var(--muted); font-size:0.8rem; font-weight:600; }
+
+  /* ---------------- Responsive ---------------- */
+  @media (min-width: 576px){
+    .app-shell{ max-width:460px; }
+  }
+  @media (min-width: 768px){
+    .app-shell{ max-width:540px; gap:22px; }
+    .page-title{ font-size:1.35rem; }
+    .fab-add{ right: calc(50% - 250px); }
+  }
+  @media (min-width: 1024px){
+    .app-stage{ align-items:flex-start; padding-top:48px; }
+    .app-shell{ max-width:600px; }
+    .fab-add{ right: calc(50% - 280px); }
+  }
+  @media (max-width: 360px){
+    .app-shell{ gap:14px; }
+    .page-title{ font-size:1.05rem; }
+  }
+
+  /* Skeleton Loading Styles */
+  #skeleton-container {
+    position: fixed; inset: 0; background: linear-gradient(160deg,#f5f2fd 0%, #ece6fb 100%); z-index: 99999; display: flex; justify-content: center; padding: 28px 16px 80px; transition: opacity 0.3s ease-out;
+  }
+  .skeleton-shimmer {
+    background: linear-gradient(90deg, #e5e0f7 25%, #f3f0fc 50%, #e5e0f7 75%);
+    background-size: 200% 100%;
+    animation: skeletonShimmer 1.5s infinite linear;
+  }
+  @keyframes skeletonShimmer {
+    0% { background-position: 200% 0; }
+    100% { background-position: -200% 0; }
+  }
+</style>
+</head>
+<body>
+
+<div id="skeleton-container">
+  <div style="width: 100%; max-width: 420px; display: flex; flex-direction: column; gap: 20px;">
+    <!-- Top bar -->
+    <div style="display: flex; justify-content: space-between; align-items: center;">
+      <div class="skeleton-shimmer" style="width: 42px; height: 42px; border-radius: 14px;"></div>
+      <div class="skeleton-shimmer" style="width: 42px; height: 42px; border-radius: 14px;"></div>
+    </div>
+    <!-- Header -->
+    <div style="display: flex; justify-content: space-between; align-items: center;">
+      <div class="skeleton-shimmer" style="width: 140px; height: 26px; border-radius: 6px;"></div>
+      <div class="skeleton-shimmer" style="width: 42px; height: 42px; border-radius: 14px;"></div>
+    </div>
+    <!-- Tabs / Filters -->
+    <div style="display: flex; gap: 10px;">
+      <div class="skeleton-shimmer" style="flex: 1; height: 38px; border-radius: 12px;"></div>
+      <div class="skeleton-shimmer" style="flex: 1; height: 38px; border-radius: 12px;"></div>
+      <div class="skeleton-shimmer" style="flex: 1; height: 38px; border-radius: 12px;"></div>
+    </div>
+    <!-- Task items -->
+    <div style="display: flex; flex-direction: column; gap: 12px;">
+      <div class="skeleton-shimmer" style="width: 100%; height: 76px; border-radius: 16px;"></div>
+      <div class="skeleton-shimmer" style="width: 100%; height: 76px; border-radius: 16px;"></div>
+      <div class="skeleton-shimmer" style="width: 100%; height: 76px; border-radius: 16px;"></div>
+      <div class="skeleton-shimmer" style="width: 100%; height: 76px; border-radius: 16px;"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Plantillas SVG: mismos íconos usados en todas las pantallas -->
+<svg style="display:none;">
+  <symbol id="ic-chevron-left" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></symbol>
+  <symbol id="ic-menu" viewBox="0 0 24 24"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></symbol>
+  <symbol id="ic-bell" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></symbol>
+  <symbol id="ic-calendar" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="17" rx="2.5"/><line x1="16" y1="2" x2="16" y2="6.5"/><line x1="8" y1="2" x2="8" y2="6.5"/><line x1="3" y1="10" x2="21" y2="10"/></symbol>
+  <symbol id="ic-house" viewBox="0 0 24 24"><path class="filled" d="M12 3.2 3 11h2.2v9h5.3v-6h3v6h5.3v-9H21z"/></symbol>
+  <symbol id="ic-check-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.6 2.6L16.5 9"/></symbol>
+  <symbol id="ic-person" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></symbol>
+  <symbol id="ic-plus" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></symbol>
+  <symbol id="ic-check" viewBox="0 0 24 24"><path d="M4 12l5 5L20 6"/></symbol>
+  <symbol id="ic-clipboard-empty" viewBox="0 0 24 24"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M9 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-3"/></symbol>
+</svg>
+
+<div class="app-stage">
+  <div class="app-shell">
+
+    <!-- Header -->
+    <div class="top-bar">
+      <button class="icon-btn" id="backBtn" aria-label="Volver">
+        <svg class="icon"><use href="#ic-chevron-left"/></svg>
+      </button>
+      <h1 class="page-title">Mis tareas</h1>
+      <button class="icon-btn" id="bellBtn" aria-label="Notificaciones">
+        <svg class="icon"><use href="#ic-bell"/></svg>
+        <span class="bell-dot" id="bellDot"></span>
+      </button>
+    </div>
+
+    <!-- Tabs -->
+    <div class="tabs-switch">
+      <button class="tab-btn active" id="tabPendientes">Pendientes</button>
+      <button class="tab-btn" id="tabCompletadas">Completadas</button>
+    </div>
+
+    <!-- Lista de tareas -->
+    <div class="d-flex flex-column gap-2" id="taskList"></div>
+
+  </div>
+</div>
+
+<!-- Botón flotante añadir tarea -->
+<button class="fab-add" id="fabAddBtn" aria-label="Añadir tarea">
+  <svg class="icon"><use href="#ic-plus"/></svg>
+</button>
+
+<!-- Bottom nav (constante en todas las pantallas) -->
+<div class="app-stage" style="position:fixed; bottom:0; left:0; right:0; padding:0 16px 12px 16px; min-height:0; pointer-events:none;">
+  <div class="app-shell" style="pointer-events:none;">
+    <div class="bottom-nav" style="pointer-events:auto;">
+      <button class="nav-item" onclick="window.location.href='studytime-dashboard.html'"><svg class="icon"><use href="#ic-house"/></svg>Inicio</button>
+      <button class="nav-item" onclick="window.location.href='studytime-calendario.html'"><svg class="icon"><use href="#ic-calendar"/></svg>Calendario</button>
+      <button class="nav-fab" onclick="window.location.href='mis-materias.html'"><svg class="icon"><use href="#ic-plus"/></svg></button>
+      <button class="nav-item active" onclick="window.location.href='studytime-tareas.html'"><svg class="icon"><use href="#ic-check-circle"/></svg>Tareas</button>
+      <button class="nav-item" onclick="window.location.href='perfil.html'"><svg class="icon"><use href="#ic-person"/></svg>Perfil</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast-custom" id="notifToast">
+  <div class="toast-icon"><svg class="icon"><use href="#ic-bell"/></svg></div>
+  <div class="toast-text">
+    <h6 id="toastTitle">Listo</h6>
+    <p id="toastMsg">Los cambios se guardaron correctamente.</p>
+  </div>
+</div>
+
+<!-- Modal crear/editar tarea -->
+<div class="modal fade" id="taskModal" tabindex="-1" aria-labelledby="taskModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content task-modal">
+      <div class="modal-header">
+        <h5 class="modal-title" id="taskModalLabel">Editar tarea</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+      </div>
+      <div class="modal-body">
+        <form id="taskForm">
+          <input type="hidden" id="taskId">
+
+          <div class="mb-3">
+            <label class="form-label">Nombre de la tarea</label>
+            <input type="text" class="form-control tsk-input" id="taskName" placeholder="Ej. Resolver ejercicios" required>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label">Materia</label>
+            <select class="form-select tsk-input" id="taskSubject" required>
+            </select>
+          </div>
+
+          <div class="mb-4">
+            <label class="form-label">Fecha límite</label>
+            <input type="date" class="form-control tsk-input" id="taskDate" required>
+          </div>
+
+          <button type="submit" class="btn-save-task">Guardar cambios</button>
+          <button type="button" class="btn-delete-task" id="deleteTaskBtn">Eliminar tarea</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/twitter-bootstrap/5.3.3/js/bootstrap.bundle.min.js"></script>
+<script>
+  let currentTab = 'pendientes';
+
+  function formatLabel(fecha){
+    const d = new Date(fecha + 'T00:00:00');
+    const dia = d.getDate();
+    const meses = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+    return `${dia} ${meses[d.getMonth()]}`;
+  }
+
+  function getSubjectColor(subjectName) {
+    const subjects = StudyTimeDB.getSubjects();
+    const sub = subjects.find(s => s.name.toLowerCase() === subjectName.toLowerCase());
+    return sub ? sub.color : '#8b6ff0';
+  }
+
+  function populateSubjectDropdown(selectedVal) {
+    const select = document.getElementById('taskSubject');
+    select.innerHTML = '';
+    const subjects = StudyTimeDB.getSubjects();
+    subjects.forEach(s => {
+      const opt = document.createElement('option');
+      opt.value = s.name;
+      opt.textContent = s.name;
+      if (s.name === selectedVal) opt.selected = true;
+      select.appendChild(opt);
+    });
+  }
+
+  function renderTasks(){
+    const list = document.getElementById('taskList');
+    list.innerHTML = '';
+    const tasks = StudyTimeDB.getTasks();
+    const filtered = tasks.filter(t => currentTab === 'pendientes' ? !t.done : t.done);
+
+    if(filtered.length === 0){
+      list.innerHTML = `
+        <div class="empty-state">
+          <svg class="icon"><use href="#ic-clipboard-empty"/></svg>
+          <p class="mb-0">${currentTab === 'pendientes' ? 'No tienes tareas pendientes. ¡Buen trabajo!' : 'Aún no completas ninguna tarea.'}</p>
+        </div>`;
+      return;
+    }
+
+    filtered.forEach(t => {
+      const card = document.createElement('div');
+      card.className = 'task-card';
+      const dueClass = t.label === 'Hoy' ? 'today' : 'upcoming';
+      const color = getSubjectColor(t.materia);
+
+      card.innerHTML = `
+        <div class="task-checkbox ${t.done ? 'checked' : ''}" data-id="${t.id}">
+          <svg class="icon"><use href="#ic-check"/></svg>
+        </div>
+        <div class="task-body">
+          <div class="t-name ${t.done ? 'done' : ''}">${t.nombre}</div>
+          <div class="task-meta">
+            <span class="t-subject" style="color: ${color}">${t.materia}</span>
+            <span class="t-due ${dueClass}">${t.label}</span>
+          </div>
+        </div>
+      `;
+      card.querySelector('.task-checkbox').addEventListener('click', (e) => {
+        e.stopPropagation();
+        toggleDone(t.id);
+      });
+      card.addEventListener('click', () => openEditModal(t.id));
+      list.appendChild(card);
+    });
+  }
+
+  function toggleDone(id){
+    const t = StudyTimeDB.toggleTask(id);
+    renderTasks();
+    showToast(t.done ? 'Tarea completada' : 'Tarea reactivada', `${t.nombre} ${t.done ? 'se movió a completadas.' : 'volvió a pendientes.'}`);
+  }
+
+  // Tabs
+  document.getElementById('tabPendientes').addEventListener('click', function(){
+    currentTab = 'pendientes';
+    this.classList.add('active');
+    document.getElementById('tabCompletadas').classList.remove('active');
+    renderTasks();
+  });
+  document.getElementById('tabCompletadas').addEventListener('click', function(){
+    currentTab = 'completadas';
+    this.classList.add('active');
+    document.getElementById('tabPendientes').classList.remove('active');
+    renderTasks();
+  });
+
+  // Modal
+  const taskModalEl = document.getElementById('taskModal');
+  const taskModal = new bootstrap.Modal(taskModalEl);
+  const taskForm = document.getElementById('taskForm');
+
+  function openEditModal(id){
+    const tasks = StudyTimeDB.getTasks();
+    const t = tasks.find(x => x.id === id);
+    document.getElementById('taskModalLabel').textContent = 'Editar tarea';
+    document.getElementById('taskId').value = t.id;
+    document.getElementById('taskName').value = t.nombre;
+    populateSubjectDropdown(t.materia);
+    document.getElementById('taskDate').value = t.fecha;
+    document.getElementById('deleteTaskBtn').style.display = 'block';
+    taskModal.show();
+  }
+
+  function openNewModal(){
+    document.getElementById('taskModalLabel').textContent = 'Añadir tarea';
+    document.getElementById('taskId').value = '';
+    document.getElementById('taskName').value = '';
+    populateSubjectDropdown('');
+    document.getElementById('taskDate').value = '';
+    document.getElementById('deleteTaskBtn').style.display = 'none';
+    taskModal.show();
+  }
+
+  document.getElementById('fabAddBtn').addEventListener('click', openNewModal);
+
+  taskForm.addEventListener('submit', function(e){
+    e.preventDefault();
+    const id = document.getElementById('taskId').value;
+    const nombre = document.getElementById('taskName').value.trim();
+    const materia = document.getElementById('taskSubject').value;
+    const fecha = document.getElementById('taskDate').value;
+    if(!nombre || !fecha) return;
+
+    const label = formatLabel(fecha);
+
+    const taskData = {
+      nombre,
+      materia,
+      fecha,
+      label,
+      done: currentTab === 'completadas'
+    };
+
+    if(id !== '') {
+      taskData.id = parseInt(id);
+    }
+
+    StudyTimeDB.saveTask(taskData);
+    showToast(id === '' ? 'Tarea añadida' : 'Cambios guardados', `${nombre} se guardó correctamente.`);
+
+    taskModal.hide();
+    renderTasks();
+  });
+
+  document.getElementById('deleteTaskBtn').addEventListener('click', function(){
+    const id = document.getElementById('taskId').value;
+    if(id === '') return;
+    const tasks = StudyTimeDB.getTasks();
+    const t = tasks.find(x => x.id === parseInt(id));
+    StudyTimeDB.deleteTask(parseInt(id));
+    taskModal.hide();
+    renderTasks();
+    showToast('Tarea eliminada', `${t.nombre} se eliminó de tu lista.`);
+  });
+
+  // Campanita
+  const bellBtn = document.getElementById('bellBtn');
+  const bellDot = document.getElementById('bellDot');
+  bellBtn.addEventListener('click', function(){
+    bellDot.style.display = 'none';
+    showToast('Nueva notificación', 'Tienes tareas próximas a vencer.');
+  });
+
+  // Toast
+  const toast = document.getElementById('notifToast');
+  let toastTimeout;
+  function showToast(title, msg){
+    document.getElementById('toastTitle').textContent = title;
+    document.getElementById('toastMsg').textContent = msg;
+    toast.classList.add('show');
+    clearTimeout(toastTimeout);
+    toastTimeout = setTimeout(() => toast.classList.remove('show'), 3200);
+  }
+
+  renderTasks();
+
+  window.addEventListener('DOMContentLoaded', () => {
+    const loader = document.getElementById('skeleton-container');
+    if (loader) {
+      setTimeout(() => {
+        loader.style.opacity = '0';
+        setTimeout(() => {
+          loader.remove();
+        }, 300);
+      }, 600);
+    }
+  });
+</script>
+
+<script src="user-sync.js"></script>
+</body>
+</html>

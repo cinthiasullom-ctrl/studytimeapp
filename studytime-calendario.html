@@ -1,0 +1,1066 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>StudyTime - Calendario</title>
+<script src="studytime-db.js"></script>
+
+<link href="https://cdnjs.cloudflare.com/ajax/libs/twitter-bootstrap/5.3.3/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+
+<style>
+  :root{
+    --purple-deep:#7c5cf0;
+    --purple-mid:#8b6ff0;
+    --purple-light:#a98cf5;
+    --purple-pale:#efe9fd;
+    --ink:#241f3d;
+    --muted:#8f8aa3;
+    --faint:#c7c2d9;
+    --yellow:#ffcf5c;
+    --green:#57c98b;
+    --blue:#5aa9ff;
+    --danger:#f0546a;
+    --card-bg:#ffffff;
+  }
+
+  *{ box-sizing:border-box; }
+
+  html,body{
+    margin:0;
+    min-height:100%;
+    font-family:'Nunito', sans-serif;
+    background: linear-gradient(160deg,#f5f2fd 0%, #ece6fb 100%);
+    color:var(--ink);
+  }
+
+  .icon{
+    width:1em; height:1em;
+    display:inline-block;
+    vertical-align:middle;
+    fill:none;
+    stroke:currentColor;
+    stroke-width:2;
+    stroke-linecap:round;
+    stroke-linejoin:round;
+  }
+  .icon.filled{ fill:currentColor; stroke:none; }
+
+  .app-stage{
+    min-height:100vh;
+    display:flex;
+    justify-content:center;
+    padding: 28px 16px 40px 16px;
+  }
+
+  .app-shell{
+    width:100%;
+    max-width:420px;
+    display:flex;
+    flex-direction:column;
+    gap:18px;
+  }
+
+  /* Header del mes */
+  .month-bar{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+  }
+
+  .icon-btn{
+    width:42px; height:42px;
+    border-radius:14px;
+    border:none;
+    background:#fff;
+    display:flex; align-items:center; justify-content:center;
+    font-size:1.2rem;
+    color:var(--ink);
+    box-shadow: 0 6px 16px -6px rgba(90,60,180,0.15);
+    transition: transform 0.15s ease;
+    flex-shrink:0;
+  }
+  .icon-btn:hover{ transform: translateY(-2px); }
+  .icon-btn:active{ transform: translateY(0) scale(0.96); }
+
+  .month-title{
+    display:flex;
+    align-items:center;
+    gap:6px;
+    font-family:'Baloo 2', sans-serif;
+    font-weight:800;
+    font-size:1.15rem;
+    background:none;
+    border:none;
+    color:var(--ink);
+    padding:6px 10px;
+    border-radius:12px;
+    transition: background 0.15s ease;
+  }
+  .month-title:hover{ background:var(--purple-pale); }
+  .month-title .icon{ width:0.8em; height:0.8em; color:var(--purple-deep); }
+
+  /* Calendario */
+  .calendar-card{
+    background:var(--card-bg);
+    border-radius:22px;
+    padding:18px 14px 14px 14px;
+    box-shadow: 0 10px 26px -14px rgba(90,60,180,0.2);
+  }
+
+  .weekdays{
+    display:grid;
+    grid-template-columns: repeat(7, 1fr);
+    text-align:center;
+    color:var(--muted);
+    font-weight:800;
+    font-size:0.7rem;
+    letter-spacing:0.3px;
+    margin-bottom:8px;
+  }
+
+  .days-grid{
+    display:grid;
+    grid-template-columns: repeat(7, 1fr);
+    row-gap:6px;
+  }
+
+  .day-cell{
+    position:relative;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    height:42px;
+    border-radius:14px;
+    cursor:pointer;
+    border:none;
+    background:none;
+    font-weight:700;
+    font-size:0.92rem;
+    color:var(--ink);
+    transition: background 0.15s ease, transform 0.1s ease;
+  }
+  .day-cell:hover{ background:var(--purple-pale); }
+  .day-cell:active{ transform: scale(0.94); }
+  .day-cell.other-month{ color:var(--faint); font-weight:600; }
+
+  .day-cell .dots{
+    display:flex;
+    gap:2px;
+    margin-top:3px;
+    height:5px;
+  }
+  .day-cell .dots span{
+    width:4px; height:4px;
+    border-radius:50%;
+  }
+
+  .day-cell.selected{
+    background: linear-gradient(135deg, var(--purple-mid), var(--purple-deep));
+    color:#fff;
+    box-shadow: 0 8px 18px -8px rgba(124,92,240,0.6);
+  }
+  .day-cell.selected .dots span{ background:#fff !important; opacity:0.9; }
+
+  /* Agenda del día */
+  .agenda-label{
+    font-family:'Baloo 2', sans-serif;
+    font-weight:800;
+    font-size:1.05rem;
+    margin: 4px 0 2px 0;
+  }
+
+  .subject-card{
+    background:var(--card-bg);
+    border-radius:16px;
+    padding:14px 16px;
+    display:flex;
+    align-items:center;
+    gap:14px;
+    box-shadow: 0 6px 16px -12px rgba(90,60,180,0.18);
+    cursor:pointer;
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+  }
+  .subject-card:hover{
+    transform: translateY(-2px);
+    box-shadow: 0 10px 22px -10px rgba(90,60,180,0.28);
+  }
+
+  .subject-bar{
+    width:5px;
+    align-self:stretch;
+    border-radius:6px;
+    flex-shrink:0;
+  }
+  .bar-math{ background:var(--purple-mid); }
+  .bar-hist{ background:var(--yellow); }
+  .bar-bio{ background:var(--green); }
+  .bar-ing{ background:var(--blue); }
+
+  .subject-info{ flex:1; min-width:0; }
+  .subject-info h6{
+    margin:0 0 3px 0;
+    font-weight:800;
+    font-size:0.96rem;
+  }
+  .subject-info p{
+    margin:0;
+    color:var(--muted);
+    font-weight:600;
+    font-size:0.85rem;
+  }
+
+  .subject-edit-hint{
+    color:var(--faint);
+    font-size:1.05rem;
+    flex-shrink:0;
+  }
+
+  /* Botón añadir materia */
+  .btn-add-subject{
+    width:100%;
+    border:2px dashed #d9d0f7;
+    background:rgba(255,255,255,0.5);
+    border-radius:16px;
+    padding:14px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:8px;
+    color:var(--purple-deep);
+    font-weight:800;
+    font-size:0.92rem;
+    transition: all 0.15s ease;
+  }
+  .btn-add-subject:hover{
+    background:var(--purple-pale);
+    border-color:var(--purple-mid);
+  }
+
+  /* Bottom nav */
+  .bottom-nav{
+    background:#fff;
+    border-radius:24px;
+    padding:12px 10px;
+    display:flex;
+    justify-content:space-around;
+    align-items:center;
+    box-shadow: 0 -6px 24px -10px rgba(90,60,180,0.2), 0 10px 24px -12px rgba(90,60,180,0.15);
+    margin-top:2px;
+    position:sticky;
+    bottom:12px;
+  }
+  .nav-item{
+    display:flex; flex-direction:column; align-items:center; gap:3px;
+    color:var(--muted); font-size:0.72rem; font-weight:700;
+    background:none; border:none; padding:4px 8px;
+  }
+  .nav-item .icon{ font-size:1.3rem; }
+  .nav-item.active{ color:var(--purple-deep); }
+  .nav-fab{
+    width:52px; height:52px; border-radius:50%;
+    background: linear-gradient(135deg, var(--purple-mid), var(--purple-deep));
+    color:#fff; display:flex; align-items:center; justify-content:center;
+    font-size:1.6rem; box-shadow: 0 10px 22px -8px rgba(124,92,240,0.6);
+    margin-top:-28px; border:none; transition: transform 0.15s ease;
+  }
+  .nav-fab:hover{ transform: scale(1.06); }
+
+  /* ---------- Modal editar / crear materia ---------- */
+  .modal-content.subject-modal{
+    border-radius:26px;
+    border:none;
+    overflow:hidden;
+    box-shadow: 0 30px 60px -15px rgba(60,40,120,0.4);
+  }
+  .subject-modal .modal-header{
+    background: linear-gradient(135deg, var(--purple-mid), var(--purple-deep));
+    border:none; color:#fff; padding:24px 24px 20px 24px; position:relative;
+  }
+  .subject-modal .modal-header::after{
+    content:""; position:absolute; bottom:-1px; left:0; right:0;
+    height:22px; background:#fff; border-radius:22px 22px 0 0;
+  }
+  .subject-modal .modal-title{
+    font-family:'Baloo 2', sans-serif; font-weight:800; font-size:1.25rem;
+  }
+  .subject-modal .btn-close{ filter: brightness(0) invert(1); }
+  .subject-modal .modal-body{ padding:12px 24px 24px 24px; }
+
+  .form-label{ font-weight:700; font-size:0.85rem; color:var(--muted); }
+  .form-control.subj-input, .form-select.subj-input{
+    border-radius:14px;
+    border:2px solid #ece6fb;
+    padding:0.7rem 0.9rem;
+    font-weight:600;
+  }
+  .form-control.subj-input:focus, .form-select.subj-input:focus{
+    border-color:var(--purple-mid);
+    box-shadow: 0 0 0 4px rgba(139,111,240,0.15);
+  }
+
+  .color-options{ display:flex; gap:10px; margin-top:6px; }
+  .color-dot{
+    width:32px; height:32px; border-radius:50%;
+    cursor:pointer; border:3px solid transparent;
+    transition: transform 0.15s ease, border-color 0.15s ease;
+  }
+  .color-dot:hover{ transform: scale(1.08); }
+  .color-dot.selected{ border-color:var(--ink); }
+
+  .btn-save-subject{
+    background: linear-gradient(135deg, var(--purple-mid), var(--purple-deep));
+    border:none; color:#fff; font-weight:700; padding:13px;
+    border-radius:999px; box-shadow: 0 14px 26px -10px rgba(124,92,240,0.55);
+    width:100%;
+  }
+  .btn-save-subject:hover{ color:#fff; opacity:0.95; }
+
+  .btn-delete-subject{
+    background:#fff0f2; color:var(--danger); border:none; font-weight:700;
+    padding:13px; border-radius:999px; width:100%; margin-top:10px;
+  }
+  .btn-delete-subject:hover{ background:#ffe1e5; }
+
+  /* Toast */
+  .toast-custom{
+    position:fixed; top:20px; left:50%;
+    transform: translateX(-50%) translateY(-20px);
+    background:#fff; border-radius:16px; padding:14px 18px;
+    box-shadow: 0 20px 40px -14px rgba(60,40,120,0.3);
+    display:flex; align-items:center; gap:12px;
+    max-width:360px; width:calc(100% - 32px); z-index:1090;
+    opacity:0; pointer-events:none;
+    transition: opacity 0.3s ease, transform 0.3s ease;
+  }
+  .toast-custom.show{
+    opacity:1; transform: translateX(-50%) translateY(0); pointer-events:auto;
+  }
+  .toast-custom .toast-icon{
+    width:38px; height:38px; border-radius:12px;
+    background:var(--purple-pale); color:var(--purple-deep);
+    display:flex; align-items:center; justify-content:center;
+    font-size:1.15rem; flex-shrink:0;
+  }
+  .toast-custom .toast-text h6{ margin:0; font-weight:800; font-size:0.9rem; }
+  .toast-custom .toast-text p{ margin:0; color:var(--muted); font-size:0.8rem; font-weight:600; }
+
+  /* ---------- Popup selector mes/año ---------- */
+  .picker-overlay{
+    position:fixed; inset:0; z-index:1200;
+    background:rgba(36,31,61,0.35);
+    display:flex; align-items:center; justify-content:center;
+    opacity:0; pointer-events:none;
+    transition: opacity 0.25s ease;
+  }
+  .picker-overlay.open{ opacity:1; pointer-events:auto; }
+
+  .picker-card{
+    background:#fff;
+    border-radius:26px;
+    padding:24px 20px 20px 20px;
+    width:min(340px, calc(100vw - 40px));
+    box-shadow: 0 30px 60px -10px rgba(60,40,120,0.4);
+    transform: translateY(20px) scale(0.97);
+    transition: transform 0.28s cubic-bezier(.34,1.4,.64,1), opacity 0.25s ease;
+    opacity:0;
+  }
+  .picker-overlay.open .picker-card{
+    transform: translateY(0) scale(1);
+    opacity:1;
+  }
+  .picker-title{
+    font-family:'Baloo 2', sans-serif;
+    font-weight:800;
+    font-size:1.05rem;
+    margin:0 0 16px 0;
+    color:var(--ink);
+  }
+  .picker-year-row{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:8px;
+    margin-bottom:16px;
+  }
+  .picker-year-btn{
+    width:38px; height:38px;
+    border:none; background:var(--purple-pale);
+    color:var(--purple-deep);
+    border-radius:12px;
+    font-size:1.1rem;
+    font-weight:800;
+    cursor:pointer;
+    transition: background 0.15s;
+    flex-shrink:0;
+  }
+  .picker-year-btn:hover{ background:#ddd3fc; }
+  .picker-year-val{
+    font-family:'Baloo 2', sans-serif;
+    font-size:1.2rem;
+    font-weight:800;
+    color:var(--ink);
+    min-width:60px;
+    text-align:center;
+  }
+  .picker-months{
+    display:grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap:8px;
+    margin-bottom:18px;
+  }
+  .picker-month-btn{
+    padding:9px 4px;
+    border-radius:14px;
+    border:2px solid transparent;
+    background:var(--purple-pale);
+    color:var(--ink);
+    font-weight:700;
+    font-size:0.82rem;
+    cursor:pointer;
+    transition: all 0.15s;
+  }
+  .picker-month-btn:hover{ background:#ddd3fc; }
+  .picker-month-btn.active{
+    background:linear-gradient(135deg, var(--purple-mid), var(--purple-deep));
+    color:#fff;
+    border-color:transparent;
+    box-shadow: 0 6px 16px -6px rgba(124,92,240,0.55);
+  }
+  .picker-apply{
+    width:100%;
+    padding:13px;
+    border-radius:999px;
+    border:none;
+    background:linear-gradient(135deg, var(--purple-mid), var(--purple-deep));
+    color:#fff;
+    font-weight:800;
+    font-size:0.95rem;
+    cursor:pointer;
+    box-shadow: 0 12px 24px -10px rgba(124,92,240,0.55);
+    transition: opacity 0.15s;
+  }
+  .picker-apply:hover{ opacity:0.92; }
+
+  /* Transición suave del calendario */
+  @keyframes calSlideIn{
+    from { opacity:0; transform:translateY(10px); }
+    to   { opacity:1; transform:translateY(0); }
+  }
+  .cal-anim{ animation: calSlideIn 0.28s ease; }
+
+  /* Estado vacío agenda */
+  .empty-agenda{
+    display:flex; flex-direction:column; align-items:center;
+    gap:10px; padding:24px 0; color:var(--muted);
+    text-align:center;
+  }
+  .empty-agenda svg{ opacity:0.4; }
+  .empty-agenda p{ font-weight:600; font-size:0.92rem; margin:0; }
+
+  /* Etiqueta de estado */
+  .status-badge{
+    font-size:0.68rem;
+    font-weight:800;
+    padding:3px 9px;
+    border-radius:999px;
+    flex-shrink:0;
+    white-space:nowrap;
+  }
+  .status-pendiente { background:#fff3d6; color:#b07c00; }
+  .status-progreso  { background:#e0efff; color:#1a6ec2; }
+  .status-completada{ background:#e2f7ea; color:#1e7f4a; }
+
+  /* ---------------- Responsive ---------------- */
+  @media (min-width: 576px){
+    .app-shell{ max-width:460px; }
+    .day-cell{ height:46px; }
+  }
+  @media (min-width: 768px){
+    .app-shell{ max-width:540px; gap:22px; }
+    .day-cell{ height:52px; font-size:1rem; }
+    .month-title{ font-size:1.3rem; }
+  }
+  @media (min-width: 1024px){
+    .app-stage{ align-items:flex-start; padding-top:48px; }
+    .app-shell{ max-width:600px; }
+    .day-cell{ height:58px; }
+  }
+  @media (max-width: 360px){
+    .app-shell{ gap:14px; }
+    .day-cell{ height:38px; font-size:0.85rem; }
+    .weekdays{ font-size:0.62rem; }
+  }
+
+  /* Skeleton Loading Styles */
+  #skeleton-container {
+    position: fixed; inset: 0; background: linear-gradient(160deg,#f5f2fd 0%, #ece6fb 100%); z-index: 99999; display: flex; justify-content: center; padding: 28px 16px 80px; transition: opacity 0.3s ease-out;
+  }
+  .skeleton-shimmer {
+    background: linear-gradient(90deg, #e5e0f7 25%, #f3f0fc 50%, #e5e0f7 75%);
+    background-size: 200% 100%;
+    animation: skeletonShimmer 1.5s infinite linear;
+  }
+  @keyframes skeletonShimmer {
+    0% { background-position: 200% 0; }
+    100% { background-position: -200% 0; }
+  }
+</style>
+</head>
+<body>
+
+<div id="skeleton-container">
+  <div style="width: 100%; max-width: 420px; display: flex; flex-direction: column; gap: 20px;">
+    <div style="display: flex; justify-content: space-between; align-items: center;">
+      <div class="skeleton-shimmer" style="width: 42px; height: 42px; border-radius: 14px;"></div>
+      <div class="skeleton-shimmer" style="width: 160px; height: 24px; border-radius: 6px;"></div>
+      <div class="skeleton-shimmer" style="width: 42px; height: 42px; border-radius: 14px;"></div>
+    </div>
+    <div class="card" style="padding: 16px; display: flex; flex-direction: column; gap: 12px; border-radius: 20px; border: 1px solid var(--border); background:#fff;">
+      <div style="display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px;">
+        <div class="skeleton-shimmer" style="height: 14px; border-radius: 3px;"></div>
+        <div class="skeleton-shimmer" style="height: 14px; border-radius: 3px;"></div>
+        <div class="skeleton-shimmer" style="height: 14px; border-radius: 3px;"></div>
+        <div class="skeleton-shimmer" style="height: 14px; border-radius: 3px;"></div>
+        <div class="skeleton-shimmer" style="height: 14px; border-radius: 3px;"></div>
+        <div class="skeleton-shimmer" style="height: 14px; border-radius: 3px;"></div>
+        <div class="skeleton-shimmer" style="height: 14px; border-radius: 3px;"></div>
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px;">
+        <div class="skeleton-shimmer" style="aspect-ratio: 1; border-radius: 8px;"></div>
+        <div class="skeleton-shimmer" style="aspect-ratio: 1; border-radius: 8px;"></div>
+        <div class="skeleton-shimmer" style="aspect-ratio: 1; border-radius: 8px;"></div>
+        <div class="skeleton-shimmer" style="aspect-ratio: 1; border-radius: 8px;"></div>
+        <div class="skeleton-shimmer" style="aspect-ratio: 1; border-radius: 8px;"></div>
+        <div class="skeleton-shimmer" style="aspect-ratio: 1; border-radius: 8px;"></div>
+        <div class="skeleton-shimmer" style="aspect-ratio: 1; border-radius: 8px;"></div>
+        <div class="skeleton-shimmer" style="aspect-ratio: 1; border-radius: 8px;"></div>
+        <div class="skeleton-shimmer" style="aspect-ratio: 1; border-radius: 8px;"></div>
+        <div class="skeleton-shimmer" style="aspect-ratio: 1; border-radius: 8px;"></div>
+        <div class="skeleton-shimmer" style="aspect-ratio: 1; border-radius: 8px;"></div>
+        <div class="skeleton-shimmer" style="aspect-ratio: 1; border-radius: 8px;"></div>
+        <div class="skeleton-shimmer" style="aspect-ratio: 1; border-radius: 8px;"></div>
+        <div class="skeleton-shimmer" style="aspect-ratio: 1; border-radius: 8px;"></div>
+        <div class="skeleton-shimmer" style="aspect-ratio: 1; border-radius: 8px;"></div>
+        <div class="skeleton-shimmer" style="aspect-ratio: 1; border-radius: 8px;"></div>
+        <div class="skeleton-shimmer" style="aspect-ratio: 1; border-radius: 8px;"></div>
+        <div class="skeleton-shimmer" style="aspect-ratio: 1; border-radius: 8px;"></div>
+        <div class="skeleton-shimmer" style="aspect-ratio: 1; border-radius: 8px;"></div>
+        <div class="skeleton-shimmer" style="aspect-ratio: 1; border-radius: 8px;"></div>
+        <div class="skeleton-shimmer" style="aspect-ratio: 1; border-radius: 8px;"></div>
+        <div class="skeleton-shimmer" style="aspect-ratio: 1; border-radius: 8px;"></div>
+        <div class="skeleton-shimmer" style="aspect-ratio: 1; border-radius: 8px;"></div>
+        <div class="skeleton-shimmer" style="aspect-ratio: 1; border-radius: 8px;"></div>
+        <div class="skeleton-shimmer" style="aspect-ratio: 1; border-radius: 8px;"></div>
+        <div class="skeleton-shimmer" style="aspect-ratio: 1; border-radius: 8px;"></div>
+        <div class="skeleton-shimmer" style="aspect-ratio: 1; border-radius: 8px;"></div>
+        <div class="skeleton-shimmer" style="aspect-ratio: 1; border-radius: 8px;"></div>
+        <div class="skeleton-shimmer" style="aspect-ratio: 1; border-radius: 8px;"></div>
+        <div class="skeleton-shimmer" style="aspect-ratio: 1; border-radius: 8px;"></div>
+        <div class="skeleton-shimmer" style="aspect-ratio: 1; border-radius: 8px;"></div>
+        <div class="skeleton-shimmer" style="aspect-ratio: 1; border-radius: 8px;"></div>
+        <div class="skeleton-shimmer" style="aspect-ratio: 1; border-radius: 8px;"></div>
+        <div class="skeleton-shimmer" style="aspect-ratio: 1; border-radius: 8px;"></div>
+        <div class="skeleton-shimmer" style="aspect-ratio: 1; border-radius: 8px;"></div>
+      </div>
+    </div>
+    <div class="skeleton-shimmer" style="width: 140px; height: 18px; border-radius: 4px;"></div>
+    <div style="display: flex; flex-direction: column; gap: 12px;">
+      <div class="skeleton-shimmer" style="width: 100%; height: 74px; border-radius: 16px;"></div>
+      <div class="skeleton-shimmer" style="width: 100%; height: 74px; border-radius: 16px;"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Plantillas SVG -->
+<svg style="display:none;">
+  <symbol id="ic-chevron-left" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></symbol>
+  <symbol id="ic-chevron-down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+  <symbol id="ic-calendar" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="17" rx="2.5"/><line x1="16" y1="2" x2="16" y2="6.5"/><line x1="8" y1="2" x2="8" y2="6.5"/><line x1="3" y1="10" x2="21" y2="10"/></symbol>
+  <symbol id="ic-house" viewBox="0 0 24 24"><path class="filled" d="M12 3.2 3 11h2.2v9h5.3v-6h3v6h5.3v-9H21z"/></symbol>
+  <symbol id="ic-check-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.6 2.6L16.5 9"/></symbol>
+  <symbol id="ic-person" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></symbol>
+  <symbol id="ic-plus" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></symbol>
+  <symbol id="ic-pencil" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></symbol>
+  <symbol id="ic-trash" viewBox="0 0 24 24"><path d="M4 7h16"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M6 7l1 13a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-13"/><path d="M9 7V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3"/></symbol>
+  <symbol id="ic-bell" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></symbol>
+</svg>
+
+<div class="app-stage">
+  <div class="app-shell">
+
+    <!-- Header del mes -->
+    <div class="month-bar">
+      <button class="icon-btn" id="prevMonthBtn" aria-label="Mes anterior">
+        <svg class="icon"><use href="#ic-chevron-left"/></svg>
+      </button>
+      <button class="month-title" id="monthLabelBtn">
+        <span id="monthLabel">Mayo 2024</span>
+        <svg class="icon"><use href="#ic-chevron-down"/></svg>
+      </button>
+      <button class="icon-btn" id="todayBtn" aria-label="Ir a hoy">
+        <svg class="icon"><use href="#ic-calendar"/></svg>
+      </button>
+    </div>
+
+    <!-- Calendario -->
+    <div class="calendar-card">
+      <div class="weekdays">
+        <span>LUN</span><span>MAR</span><span>MIE</span><span>JUE</span><span>VIE</span><span>SAB</span><span>DOM</span>
+      </div>
+      <div class="days-grid" id="daysGrid"></div>
+    </div>
+
+    <!-- Agenda del día -->
+    <div>
+      <div class="agenda-label" id="agendaLabel">Jueves 16 de mayo</div>
+      <div class="d-flex flex-column gap-2 mt-2" id="agendaList"></div>
+
+      <button class="btn-add-subject mt-3" id="addSubjectBtn">
+        <svg class="icon"><use href="#ic-plus"/></svg> Añadir materia
+      </button>
+    </div>
+
+    <!-- Bottom nav -->
+    <div class="bottom-nav">
+      <button class="nav-item" onclick="window.location.href='studytime-dashboard.html'"><svg class="icon"><use href="#ic-house"/></svg>Inicio</button>
+      <button class="nav-item active" onclick="window.location.href='studytime-calendario.html'"><svg class="icon"><use href="#ic-calendar"/></svg>Calendario</button>
+      <button class="nav-fab" onclick="window.location.href='mis-materias.html'"><svg class="icon"><use href="#ic-plus"/></svg></button>
+      <button class="nav-item" onclick="window.location.href='studytime-tareas.html'"><svg class="icon"><use href="#ic-check-circle"/></svg>Tareas</button>
+      <button class="nav-item" onclick="window.location.href='perfil.html'"><svg class="icon"><use href="#ic-person"/></svg>Perfil</button>
+    </div>
+
+  </div>
+</div>
+
+<!-- Popup selector Mes / Año -->
+<div class="picker-overlay" id="pickerOverlay">
+  <div class="picker-card" id="pickerCard">
+    <h2 class="picker-title">Seleccionar mes y año</h2>
+    <div class="picker-year-row">
+      <button class="picker-year-btn" id="pickerYearPrev">&lsaquo;</button>
+      <div class="picker-year-val" id="pickerYearVal">2026</div>
+      <button class="picker-year-btn" id="pickerYearNext">&rsaquo;</button>
+    </div>
+    <div class="picker-months" id="pickerMonths"></div>
+    <button class="picker-apply" id="pickerApply">Aplicar</button>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast-custom" id="notifToast">
+  <div class="toast-icon"><svg class="icon"><use href="#ic-bell"/></svg></div>
+  <div class="toast-text">
+    <h6 id="toastTitle">Listo</h6>
+    <p id="toastMsg">Los cambios se guardaron correctamente.</p>
+  </div>
+</div>
+
+<!-- Modal crear/editar materia -->
+<div class="modal fade" id="subjectModal" tabindex="-1" aria-labelledby="subjectModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content subject-modal">
+      <div class="modal-header">
+        <h5 class="modal-title" id="subjectModalLabel">Editar actividad</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+      </div>
+      <div class="modal-body">
+        <form id="subjectForm">
+          <input type="hidden" id="subjectIndex">
+
+          <div class="mb-3">
+            <label class="form-label">Nombre de la materia</label>
+            <select class="form-select subj-input" id="subjectName" required>
+            </select>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label">Nombre de la actividad / tarea</label>
+            <input type="text" class="form-control subj-input" id="subjectTask" placeholder="Ej. Práctica de ecuaciones">
+          </div>
+
+          <div class="row g-2 mb-3">
+            <div class="col-6">
+              <label class="form-label">Hora de inicio</label>
+              <input type="time" class="form-control subj-input" id="subjectStart" required>
+            </div>
+            <div class="col-6">
+              <label class="form-label">Hora de fin</label>
+              <input type="time" class="form-control subj-input" id="subjectEnd" required>
+            </div>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label">Estado</label>
+            <select class="form-select subj-input" id="subjectStatus">
+              <option value="pendiente">Pendiente</option>
+              <option value="en progreso">En progreso</option>
+              <option value="completada">Completada</option>
+            </select>
+          </div>
+
+          <div class="mb-4">
+            <label class="form-label">Color</label>
+            <div class="color-options" id="colorOptions">
+              <span class="color-dot" data-color="#8b6ff0" style="background:#8b6ff0"></span>
+              <span class="color-dot" data-color="#ffcf5c" style="background:#ffcf5c"></span>
+              <span class="color-dot" data-color="#57c98b" style="background:#57c98b"></span>
+              <span class="color-dot" data-color="#5aa9ff" style="background:#5aa9ff"></span>
+              <span class="color-dot" data-color="#f28cb1" style="background:#f28cb1"></span>
+            </div>
+          </div>
+
+          <button type="submit" class="btn-save-subject">Guardar cambios</button>
+          <button type="button" class="btn-delete-subject" id="deleteSubjectBtn">
+            Eliminar actividad
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/twitter-bootstrap/5.3.3/js/bootstrap.bundle.min.js"></script>
+<script>
+  // ─── Constants ───────────────────────────────────────────────────────────
+  const MESES    = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+  const DIAS_SEM = ['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
+  const STORAGE_KEY = 'studytime_agenda';
+
+  // ─── State ────────────────────────────────────────────────────────────────
+  const today = new Date();
+  let currentMonth = today.getMonth();
+  let currentYear  = today.getFullYear();
+  let selectedDay  = today.getDate();
+
+  function loadAgenda(){
+    return StudyTimeDB.getAgenda();
+  }
+  function saveAgenda(data){
+    StudyTimeDB.saveAgenda(data);
+  }
+  let agendaData = loadAgenda();
+
+  // ─── Helpers ──────────────────────────────────────────────────────────────
+  function dateKey(y, m, d){ return `${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`; }
+  function to12h(t){
+    if(!t) return '';
+    let [h,m] = t.split(':').map(Number);
+    const ampm = h >= 12 ? 'PM' : 'AM';
+    h = h % 12; if(h===0) h=12;
+    return `${h}:${String(m).padStart(2,'0')} ${ampm}`;
+  }
+
+  // ─── Calendar render ─────────────────────────────────────────────────────
+  function renderCalendar(animate){
+    agendaData = loadAgenda();
+    document.getElementById('monthLabel').textContent = `${MESES[currentMonth]} ${currentYear}`;
+    const grid = document.getElementById('daysGrid');
+    grid.innerHTML = '';
+    if(animate){ grid.classList.remove('cal-anim'); void grid.offsetWidth; grid.classList.add('cal-anim'); }
+
+    const firstDay       = new Date(currentYear, currentMonth, 1);
+    const startOffset    = (firstDay.getDay() + 6) % 7; // Mon=0
+    const daysInMonth    = new Date(currentYear, currentMonth + 1, 0).getDate();
+    const daysInPrevMonth= new Date(currentYear, currentMonth, 0).getDate();
+
+    const cells = [];
+    for(let i = startOffset; i > 0; i--) cells.push({ day: daysInPrevMonth - i + 1, other:true });
+    for(let d = 1; d <= daysInMonth; d++)       cells.push({ day:d, other:false });
+    while(cells.length % 7 !== 0) cells.push({ day: cells.length - startOffset - daysInMonth + 1, other:true });
+
+    const isCurrentMonth = (currentYear === today.getFullYear() && currentMonth === today.getMonth());
+
+    cells.forEach(cell => {
+      const btn = document.createElement('button');
+      let cls = 'day-cell';
+      if(cell.other) cls += ' other-month';
+      if(!cell.other && cell.day === selectedDay) cls += ' selected';
+      if(!cell.other && isCurrentMonth && cell.day === today.getDate()) cls += ' today-cell';
+      btn.className = cls;
+
+      // dots from real agenda
+      let dotsHtml = '';
+      if(!cell.other){
+        const key = dateKey(currentYear, currentMonth, cell.day);
+        const acts = agendaData[key] || [];
+        if(acts.length > 0){
+          const colors = [...new Set(acts.map(a=>a.color))].slice(0,4);
+          dotsHtml = '<span class="dots">' + colors.map(c=>`<span style="background:${c}"></span>`).join('') + '</span>';
+        }
+      }
+      btn.innerHTML = `${cell.day}${dotsHtml}`;
+
+      if(!cell.other){
+        btn.addEventListener('click', () => {
+          selectedDay = cell.day;
+          renderCalendar(false);
+          renderAgenda();
+        });
+      }
+      grid.appendChild(btn);
+    });
+  }
+
+  // ─── Agenda render ────────────────────────────────────────────────────────
+  function renderAgenda(){
+    agendaData = loadAgenda();
+    const dateObj  = new Date(currentYear, currentMonth, selectedDay);
+    const diaTexto = DIAS_SEM[dateObj.getDay()];
+    document.getElementById('agendaLabel').textContent =
+      `${diaTexto} ${selectedDay} de ${MESES[currentMonth].toLowerCase()} ${currentYear}`;
+
+    const list = document.getElementById('agendaList');
+    list.innerHTML = '';
+    const key   = dateKey(currentYear, currentMonth, selectedDay);
+    const items = agendaData[key] || [];
+
+    if(items.length === 0){
+      list.innerHTML = `
+        <div class="empty-agenda">
+          <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="4.5" width="18" height="17" rx="2.5"/>
+            <line x1="16" y1="2" x2="16" y2="6.5"/>
+            <line x1="8"  y1="2" x2="8"  y2="6.5"/>
+            <line x1="3"  y1="10" x2="21" y2="10"/>
+          </svg>
+          <p>No tienes actividades programadas para este día.</p>
+        </div>`;
+      return;
+    }
+
+    items.forEach((item, idx) => {
+      const statusClass = 'status-' + (item.estado || 'pendiente').replace(' ', '');
+      const statusLabel = item.estado === 'en progreso' ? 'En progreso'
+                        : item.estado === 'completada'  ? 'Completada'
+                        : 'Pendiente';
+      const card = document.createElement('div');
+      card.className = 'subject-card';
+      card.innerHTML = `
+        <div class="subject-bar" style="background:${item.color}"></div>
+        <div class="subject-info">
+          <h6>${item.nombre}</h6>
+          <p>${item.tarea || 'Actividad'} &bull; ${to12h(item.inicio)} – ${to12h(item.fin)}</p>
+        </div>
+        <span class="status-badge ${statusClass}">${statusLabel}</span>
+        <span class="subject-edit-hint"><svg class="icon"><use href="#ic-pencil"/></svg></span>
+      `;
+      card.addEventListener('click', () => openSubjectModal(idx));
+      list.appendChild(card);
+    });
+  }
+
+  // ─── Month/Year picker ─────────────────────────────────────────────────────
+  let pickerYear  = currentYear;
+  let pickerMonth = currentMonth;
+
+  const pickerOverlay = document.getElementById('pickerOverlay');
+  const pickerYearVal = document.getElementById('pickerYearVal');
+  const pickerMonths  = document.getElementById('pickerMonths');
+
+  function buildPickerMonths(){
+    pickerMonths.innerHTML = '';
+    MESES.forEach((mes, idx) => {
+      const btn = document.createElement('button');
+      btn.className = 'picker-month-btn' + (idx === pickerMonth ? ' active' : '');
+      btn.textContent = mes.substring(0,3);
+      btn.addEventListener('click', () => {
+        pickerMonth = idx;
+        buildPickerMonths();
+      });
+      pickerMonths.appendChild(btn);
+    });
+  }
+
+  function openPicker(){
+    pickerYear  = currentYear;
+    pickerMonth = currentMonth;
+    pickerYearVal.textContent = pickerYear;
+    buildPickerMonths();
+    pickerOverlay.classList.add('open');
+  }
+  function closePicker(){ pickerOverlay.classList.remove('open'); }
+
+  document.getElementById('monthLabelBtn').addEventListener('click', openPicker);
+  pickerOverlay.addEventListener('click', e => { if(e.target === pickerOverlay) closePicker(); });
+
+  document.getElementById('pickerYearPrev').addEventListener('click', () => {
+    pickerYear--; pickerYearVal.textContent = pickerYear;
+  });
+  document.getElementById('pickerYearNext').addEventListener('click', () => {
+    pickerYear++; pickerYearVal.textContent = pickerYear;
+  });
+  document.getElementById('pickerApply').addEventListener('click', () => {
+    currentMonth = pickerMonth;
+    currentYear  = pickerYear;
+    selectedDay  = 1; // reset day on month change
+    closePicker();
+    renderCalendar(true);
+    renderAgenda();
+  });
+
+  // ─── Subject modal ────────────────────────────────────────────────────────
+  const subjectModalEl = document.getElementById('subjectModal');
+  const subjectModal   = new bootstrap.Modal(subjectModalEl);
+  const subjectForm    = document.getElementById('subjectForm');
+  const colorOptions   = document.getElementById('colorOptions');
+  let selectedColor    = '#8b6ff0';
+  let editingKey       = null;
+
+  function setSelectedColor(color){
+    selectedColor = color;
+    colorOptions.querySelectorAll('.color-dot').forEach(dot =>
+      dot.classList.toggle('selected', dot.dataset.color === color)
+    );
+  }
+  colorOptions.querySelectorAll('.color-dot').forEach(dot =>
+    dot.addEventListener('click', () => setSelectedColor(dot.dataset.color))
+  );
+
+  function populateSubjectSelect(selectedName){
+    const sel = document.getElementById('subjectName');
+    sel.innerHTML = '';
+    const subjects = StudyTimeDB.getSubjects();
+    subjects.forEach(s => {
+      const opt = document.createElement('option');
+      opt.value = s.name;
+      opt.textContent = s.name;
+      if(s.name === selectedName) opt.selected = true;
+      sel.appendChild(opt);
+    });
+    // Auto-update color dot when subject changes
+    sel.onchange = () => {
+      const sub = subjects.find(s => s.name === sel.value);
+      if(sub) setSelectedColor(sub.color);
+    };
+  }
+
+  function openSubjectModal(index){
+    agendaData = loadAgenda();
+    editingKey = dateKey(currentYear, currentMonth, selectedDay);
+    const item = agendaData[editingKey][index];
+    document.getElementById('subjectModalLabel').textContent = 'Editar actividad';
+    document.getElementById('subjectIndex').value  = index;
+    populateSubjectSelect(item.nombre);
+    document.getElementById('subjectTask').value   = item.tarea  || '';
+    document.getElementById('subjectStart').value  = item.inicio;
+    document.getElementById('subjectEnd').value    = item.fin;
+    document.getElementById('subjectStatus').value = item.estado || 'pendiente';
+    setSelectedColor(item.color);
+    document.getElementById('deleteSubjectBtn').style.display = 'block';
+    subjectModal.show();
+  }
+
+  function openNewSubjectModal(){
+    agendaData = loadAgenda();
+    editingKey = dateKey(currentYear, currentMonth, selectedDay);
+    document.getElementById('subjectModalLabel').textContent = 'Añadir actividad';
+    document.getElementById('subjectIndex').value  = '';
+    populateSubjectSelect('');
+    document.getElementById('subjectTask').value   = '';
+    document.getElementById('subjectStart').value  = '';
+    document.getElementById('subjectEnd').value    = '';
+    document.getElementById('subjectStatus').value = 'pendiente';
+    // Auto-set color from first subject
+    const subjects = StudyTimeDB.getSubjects();
+    if(subjects.length) setSelectedColor(subjects[0].color);
+    document.getElementById('deleteSubjectBtn').style.display = 'none';
+    subjectModal.show();
+  }
+
+  document.getElementById('addSubjectBtn').addEventListener('click', openNewSubjectModal);
+
+  subjectForm.addEventListener('submit', function(e){
+    e.preventDefault();
+    agendaData = loadAgenda();
+    const index  = document.getElementById('subjectIndex').value;
+    const nombre = document.getElementById('subjectName').value;
+    const tarea  = document.getElementById('subjectTask').value.trim();
+    const inicio = document.getElementById('subjectStart').value;
+    const fin    = document.getElementById('subjectEnd').value;
+    const estado = document.getElementById('subjectStatus').value;
+    if(!nombre || !inicio || !fin) return;
+
+    // Auto-pick subject color from DB
+    const subjectsDB = StudyTimeDB.getSubjects();
+    const matchSub = subjectsDB.find(s => s.name === nombre);
+    const color = matchSub ? matchSub.color : selectedColor;
+
+    if(!agendaData[editingKey]) agendaData[editingKey] = [];
+    const entry = { nombre, tarea, inicio, fin, color, estado };
+    if(index === ''){
+      agendaData[editingKey].push(entry);
+      showToast('Actividad añadida', `${nombre} se agregó para este día.`);
+    } else {
+      agendaData[editingKey][parseInt(index)] = entry;
+      showToast('Cambios guardados', `${nombre} se actualizó correctamente.`);
+    }
+    saveAgenda(agendaData);
+    subjectModal.hide();
+    renderAgenda();
+    renderCalendar(false);
+  });
+
+  document.getElementById('deleteSubjectBtn').addEventListener('click', function(){
+    const index = document.getElementById('subjectIndex').value;
+    if(index === '' || !editingKey) return;
+    agendaData = loadAgenda();
+    const nombre = agendaData[editingKey][index].nombre;
+    agendaData[editingKey].splice(parseInt(index), 1);
+    if(agendaData[editingKey].length === 0) delete agendaData[editingKey];
+    saveAgenda(agendaData);
+    subjectModal.hide();
+    renderAgenda();
+    renderCalendar(false);
+    showToast('Actividad eliminada', `${nombre} se eliminó de tu calendario.`);
+  });
+
+  // ─── Month navigation buttons ─────────────────────────────────────────────
+  document.getElementById('prevMonthBtn').addEventListener('click', () => {
+    currentMonth--;
+    if(currentMonth < 0){ currentMonth = 11; currentYear--; }
+    selectedDay = 1;
+    renderCalendar(true); renderAgenda();
+  });
+
+  document.getElementById('todayBtn').addEventListener('click', () => {
+    currentMonth = today.getMonth();
+    currentYear  = today.getFullYear();
+    selectedDay  = today.getDate();
+    renderCalendar(true); renderAgenda();
+    showToast('Hoy', 'Volviste a la fecha actual.');
+  });
+
+  // ─── Toast ────────────────────────────────────────────────────────────────
+  const toast = document.getElementById('notifToast');
+  let toastTimeout;
+  function showToast(title, msg){
+    document.getElementById('toastTitle').textContent = title;
+    document.getElementById('toastMsg').textContent   = msg;
+    toast.classList.add('show');
+    clearTimeout(toastTimeout);
+    toastTimeout = setTimeout(() => toast.classList.remove('show'), 3200);
+  }
+
+  // ─── Init ─────────────────────────────────────────────────────────────────
+  renderCalendar(false);
+  renderAgenda();
+
+  window.addEventListener('DOMContentLoaded', () => {
+    const loader = document.getElementById('skeleton-container');
+    if (loader) {
+      setTimeout(() => {
+        loader.style.opacity = '0';
+        setTimeout(() => {
+          loader.remove();
+        }, 300);
+      }, 600);
+    }
+  });
+</script>
+
+<script src="user-sync.js"></script>
+</body>
+</html>

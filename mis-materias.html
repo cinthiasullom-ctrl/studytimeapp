@@ -1,0 +1,999 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mis materias</title>
+<script src="studytime-db.js"></script>
+<link href="https://cdnjs.cloudflare.com/ajax/libs/twitter-bootstrap/5.3.3/css/bootstrap.min.css" rel="stylesheet">
+<style>
+  :root{
+    --bg: #f5f6fb;
+    --card-bg: #ffffff;
+    --text-main: #1f2233;
+    --text-sub: #9a9db0;
+    --track: #eceefa;
+    --accent: #7b61f6;
+    --shadow: 0 6px 20px rgba(31, 34, 51, 0.06);
+  }
+
+  *{ box-sizing: border-box; }
+
+  body{
+    background: var(--bg);
+    color: var(--text-main);
+    font-family: 'Segoe UI', Roboto, -apple-system, sans-serif;
+    min-height: 100vh;
+  }
+
+  svg{ width: 1em; height: 1em; display: inline-block; vertical-align: -0.125em; flex-shrink: 0; }
+
+  .page-shell{
+    min-height: 100vh;
+    background: var(--bg);
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    padding-bottom: 100px;
+  }
+
+  .view{ display: none; flex-direction: column; flex: 1; }
+  .view.active{ display: flex; animation: viewFade .25s ease; }
+  @keyframes viewFade{ from{ opacity: 0; transform: translateY(6px); } to{ opacity: 1; transform: translateY(0); } }
+
+  /* Header */
+  .app-header{
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 22px 20px 26px;
+    max-width: 1100px;
+    width: 100%;
+    margin: 0 auto;
+  }
+  .app-header h1{
+    font-size: 1.2rem;
+    font-weight: 700;
+    margin: 0;
+    letter-spacing: -0.2px;
+  }
+  .icon-btn{
+    width: 38px;
+    height: 38px;
+    border-radius: 12px;
+    background: var(--card-bg);
+    border: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: var(--shadow);
+    color: var(--text-main);
+    font-size: 1rem;
+    transition: transform .15s ease;
+  }
+  .icon-btn:hover{ transform: translateY(-1px); }
+  .icon-btn:active{ transform: scale(0.94); }
+
+  /* Subject list */
+  .subject-list, .reminder-list{
+    padding: 0 20px;
+    max-width: 1100px;
+    width: 100%;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 14px;
+    flex: 1;
+  }
+
+  .subject-card, .reminder-card{
+    background: var(--card-bg);
+    border-radius: 18px;
+    padding: 16px;
+    box-shadow: var(--shadow);
+    border: 1px solid transparent;
+    transition: border-color .15s ease, transform .15s ease, opacity .25s ease;
+    animation: cardIn .3s ease;
+  }
+  @keyframes cardIn{ from{ opacity: 0; transform: translateY(8px); } to{ opacity: 1; transform: translateY(0); } }
+
+  .subject-card{
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    cursor: pointer;
+  }
+  .subject-card:hover{ border-color: rgba(123, 97, 246, 0.25); transform: translateY(-1px); }
+  .subject-card:active{ transform: scale(0.99); }
+
+  .subject-icon, .reminder-icon{
+    width: 46px;
+    height: 46px;
+    min-width: 46px;
+    border-radius: 13px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.3rem;
+    color: #fff;
+  }
+
+  .subject-info{ flex: 1; min-width: 0; }
+  .subject-name, .reminder-title{
+    font-weight: 700;
+    font-size: 0.98rem;
+    color: var(--text-main);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .subject-name{ margin-bottom: 8px; }
+
+  .progress-track{
+    width: 100%;
+    height: 6px;
+    background: var(--track);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  .progress-fill{
+    height: 100%;
+    border-radius: 10px;
+    transition: width .4s ease;
+  }
+
+  .chevron{ color: #c7c9d9; font-size: 1.1rem; margin-left: 4px; }
+
+  /* Empty state */
+  .empty-state{ text-align: center; padding: 60px 30px; color: var(--text-sub); grid-column: 1 / -1; }
+  .empty-state svg{ margin-bottom: 12px; color: #d7d9ea; width: 44px; height: 44px; }
+
+  /* Section label */
+  .section-label{
+    max-width: 1100px; width: 100%; margin: 0 auto;
+    padding: 4px 20px 10px;
+    font-size: 0.76rem; font-weight: 700; letter-spacing: 0.5px;
+    text-transform: uppercase; color: var(--text-sub);
+  }
+
+  /* Master toggle card (Recordatorios) */
+  .master-card{ max-width: 1100px; width: 100%; margin: 0 auto 18px; padding: 0 20px; }
+  .master-row{
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    background: var(--card-bg); border-radius: 18px; padding: 16px 18px; box-shadow: var(--shadow);
+  }
+  .master-label{ font-weight: 700; font-size: 0.98rem; }
+  .master-sub{ font-size: 0.78rem; color: var(--text-sub); margin-top: 2px; }
+  .master-actions{ display: flex; align-items: center; gap: 14px; }
+  .ghost-btn{
+    border: none; background: transparent; color: var(--accent); font-weight: 700; font-size: 0.8rem;
+    display: flex; align-items: center; gap: 5px; cursor: pointer; white-space: nowrap;
+  }
+  .ghost-btn:active{ opacity: 0.7; }
+
+  /* Reminder card internals */
+  .reminder-top{ display: flex; align-items: flex-start; gap: 12px; }
+  .reminder-body{ flex: 1; min-width: 0; }
+  .reminder-head{ display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+  .reminder-sub{ font-size: 0.8rem; color: var(--text-sub); margin-top: 3px; }
+  .reminder-meta{ display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .reminder-card{ cursor: pointer; }
+  .reminder-card.completed{ opacity: 0.55; }
+  .reminder-card.completed .reminder-title{ text-decoration: line-through; }
+  .reminder-card.removing{ opacity: 0; transform: scale(0.94); }
+
+  .badge-pill{ font-size: 0.66rem; font-weight: 700; padding: 4px 10px; border-radius: 20px; letter-spacing: 0.2px; }
+  .badge-high{ background: rgba(242,84,91,0.13); color: #e0454c; }
+  .badge-medium{ background: rgba(245,166,35,0.15); color: #c67f13; }
+  .badge-low{ background: rgba(63,179,119,0.15); color: #2c9464; }
+  .badge-status-on{ background: rgba(123,97,246,0.13); color: var(--accent); }
+  .badge-status-off{ background: #eef0f7; color: var(--text-sub); }
+
+  /* FAB in bottom nav */
+  .bottom-nav{
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    width: 100%;
+    background: var(--card-bg);
+    border-top: 1px solid #eef0f7;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 40px;
+    padding: 10px 10px calc(10px + env(safe-area-inset-bottom));
+    z-index: 20;
+  }
+  .bottom-nav .nav-group{
+    display: flex;
+    align-items: center;
+    justify-content: space-around;
+    gap: 40px;
+    max-width: 500px;
+    width: 100%;
+  }
+  .nav-item{
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    color: var(--text-sub);
+    font-size: 0.68rem;
+    font-weight: 600;
+    background: none;
+    border: none;
+  }
+  .nav-item svg{ font-size: 1.2rem; margin-bottom: 1px; }
+  .nav-item.active{ color: var(--accent); }
+
+  .fab{
+    width: 54px;
+    height: 54px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--accent), #9b7bff);
+    border: none;
+    color: #fff;
+    font-size: 1.5rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 8px 18px rgba(123, 97, 246, 0.4);
+    margin-top: -30px;
+    transition: transform .2s ease, box-shadow .2s ease;
+  }
+  .fab:hover{ transform: scale(1.05); }
+  .fab:active{ transform: scale(0.95); }
+  .fab.fab-active{ box-shadow: 0 0 0 4px rgba(123,97,246,0.25), 0 8px 18px rgba(123, 97, 246, 0.4); }
+
+  /* Color swatches */
+  .swatch{
+    width: 34px; height: 34px; border-radius: 50%; border: 2px solid transparent;
+    cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+    color: #fff; font-size: 0.9rem;
+  }
+  .swatch.selected{ border-color: var(--text-main); }
+
+  .icon-choice{
+    width: 46px; height: 46px; border-radius: 12px; display: flex; align-items: center; justify-content: center;
+    font-size: 1.2rem; color: #fff; cursor: pointer; border: 2px solid transparent; opacity: 0.55;
+  }
+  .icon-choice.selected{ opacity: 1; border-color: var(--text-main); }
+
+  .modal-content{ border-radius: 22px; border: none; padding: 6px; }
+  .form-label{ font-weight: 600; font-size: 0.85rem; color: var(--text-main); }
+  .form-range::-webkit-slider-thumb{ background: var(--accent); }
+  .form-range::-moz-range-thumb{ background: var(--accent); }
+
+  .form-check.form-switch .form-check-input{
+    width: 2.4em; height: 1.3em; cursor: pointer;
+    transition: background-color .25s ease, box-shadow .25s ease;
+  }
+  .form-check.form-switch .form-check-input:checked{ background-color: var(--accent); border-color: var(--accent); }
+  .form-check-label{ font-size: 0.85rem; font-weight: 600; }
+
+  .danger-link{ color: #e05a5a; font-size: 0.85rem; font-weight: 600; background: none; border: none; display: flex; align-items: center; }
+
+  /* Toast */
+  .app-toast{
+    position: fixed; bottom: 96px; left: 50%; transform: translateX(-50%) translateY(6px);
+    background: #1f2233; color: #fff; padding: 12px 18px; border-radius: 14px; font-size: 0.83rem;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.25); z-index: 60; display: flex; align-items: center; gap: 10px;
+    opacity: 0; pointer-events: none; transition: opacity .3s ease, transform .3s ease; max-width: 320px;
+  }
+  .app-toast.show{ opacity: 1; transform: translateX(-50%) translateY(0); }
+  .app-toast svg{ color: #ffd166; min-width: 18px; }
+
+  @media (max-width: 380px){
+    .app-header h1{ font-size: 1.05rem; }
+    .subject-name, .reminder-title{ font-size: 0.92rem; }
+    .subject-icon, .reminder-icon{ width: 42px; height: 42px; font-size: 1.15rem; }
+  }
+
+  /* Tablet: dos columnas */
+  @media (min-width: 640px){
+    .subject-list{ grid-template-columns: repeat(2, 1fr); }
+    .reminder-list{ grid-template-columns: repeat(2, 1fr); }
+  }
+
+  /* Escritorio: tres columnas y márgenes más amplios */
+  @media (min-width: 992px){
+    .subject-list{ grid-template-columns: repeat(3, 1fr); gap: 18px; }
+    .reminder-list{ grid-template-columns: repeat(3, 1fr); gap: 18px; }
+    .app-header{ padding: 32px 20px 30px; }
+    .app-header h1{ font-size: 1.4rem; }
+    .subject-card, .reminder-card{ padding: 20px 18px; }
+  }
+
+  @media (min-width: 1300px){
+    .subject-list{ grid-template-columns: repeat(4, 1fr); }
+    .reminder-list{ grid-template-columns: repeat(4, 1fr); }
+  }
+
+  /* Smartwatch: pantallas muy pequeñas */
+  @media (max-width: 260px){
+    .app-header{ padding: 12px 8px 10px; }
+    .app-header h1{ font-size: 0.78rem; }
+    .icon-btn{ width: 26px; height: 26px; border-radius: 8px; }
+    .subject-list, .reminder-list, .master-card, .section-label{ padding-left: 8px; padding-right: 8px; }
+    .subject-card, .reminder-card{ padding: 8px; border-radius: 12px; gap: 8px; }
+    .subject-icon, .reminder-icon{ width: 28px; height: 28px; min-width: 28px; font-size: 0.85rem; border-radius: 9px; }
+    .subject-name, .reminder-title{ font-size: 0.68rem; margin-bottom: 4px; }
+    .reminder-sub{ font-size: 0.6rem; }
+    .badge-pill{ font-size: 0.55rem; padding: 2px 6px; }
+    .chevron{ display: none; }
+    .nav-label{ display: none; }
+    .bottom-nav{ gap: 10px; padding: 4px; }
+    .nav-item{ font-size: 0; gap: 0; }
+    .fab{ width: 38px; height: 38px; margin-top: -14px; }
+    .master-row{ padding: 10px; border-radius: 12px; }
+    .master-label{ font-size: 0.7rem; }
+    .master-sub{ display: none; }
+    .ghost-btn span{ display: none; }
+  }
+
+  /* Skeleton Loading Styles */
+  #skeleton-container {
+    position: fixed; inset: 0; background: var(--bg); z-index: 99999; display: flex; justify-content: center; padding: 22px 20px 80px; transition: opacity 0.3s ease-out;
+  }
+  .skeleton-shimmer {
+    background: linear-gradient(90deg, #e5e0f7 25%, #f3f0fc 50%, #e5e0f7 75%);
+    background-size: 200% 100%;
+    animation: skeletonShimmer 1.5s infinite linear;
+  }
+  @keyframes skeletonShimmer {
+    0% { background-position: 200% 0; }
+    100% { background-position: -200% 0; }
+  }
+</style>
+</head>
+<body>
+
+<div id="skeleton-container">
+  <div style="width: 100%; max-width: 1100px; display: flex; flex-direction: column; gap: 20px;">
+    <div style="display: flex; justify-content: space-between; align-items: center; padding: 22px 0 26px;">
+      <div class="skeleton-shimmer" style="width: 38px; height: 38px; border-radius: 12px;"></div>
+      <div class="skeleton-shimmer" style="width: 160px; height: 24px; border-radius: 6px;"></div>
+      <div class="skeleton-shimmer" style="width: 38px; height: 38px; border-radius: 12px;"></div>
+    </div>
+    <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; padding: 0 20px;">
+      <div class="skeleton-shimmer" style="height: 180px; border-radius: 18px;"></div>
+      <div class="skeleton-shimmer" style="height: 180px; border-radius: 18px;"></div>
+      <div class="skeleton-shimmer" style="height: 180px; border-radius: 18px;"></div>
+      <div class="skeleton-shimmer" style="height: 180px; border-radius: 18px;"></div>
+    </div>
+  </div>
+</div>
+
+<div class="page-shell">
+
+  <!-- ================= VISTA: MIS MATERIAS ================= -->
+  <div class="view active" id="view-materias">
+    <div class="app-header">
+      <button class="icon-btn" aria-label="Volver">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+      </button>
+      <h1>Mis materias</h1>
+      <button class="icon-btn" id="addTopBtn" aria-label="Agregar materia">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+      </button>
+    </div>
+
+    <div class="subject-list" id="subjectList"></div>
+
+    <div class="empty-state d-none" id="emptyState">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 12 9 12 10.5 15 13.5 15 15 12 20 12"/><path d="M5 4h14l2 8v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6l2-8z"/></svg>
+      Aún no tienes materias.<br>Toca "+" para agregar la primera.
+    </div>
+  </div>
+
+  <!-- ================= VISTA: RECORDATORIOS ================= -->
+  <div class="view" id="view-recordatorios">
+    <div class="app-header">
+      <button class="icon-btn" id="remBackBtn" aria-label="Volver">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+      </button>
+      <h1>Recordatorios</h1>
+      <button class="icon-btn" id="addReminderTopBtn" aria-label="Nuevo recordatorio">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+      </button>
+    </div>
+
+    <div class="master-card">
+      <div class="master-row">
+        <div>
+          <div class="master-label">Recordatorios</div>
+          <div class="master-sub">Notificaciones activas para tus próximos recordatorios</div>
+        </div>
+        <div class="master-actions">
+          <button class="ghost-btn" id="testNotifBtn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 00-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 01-3.4 0"/></svg>
+            <span>Probar</span>
+          </button>
+          <div class="form-check form-switch m-0">
+            <input class="form-check-input" type="checkbox" id="masterSwitch" checked>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="section-label">Próximos recordatorios</div>
+
+    <div class="reminder-list" id="reminderList"></div>
+
+    <div class="empty-state d-none" id="remindersEmpty">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 00-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 01-3.4 0"/></svg>
+      No tienes recordatorios pendientes.<br>Toca "+" para crear uno.
+    </div>
+  </div>
+
+  <!-- ================= NAV INFERIOR (compartida) ================= -->
+  <div class="bottom-nav">
+    <div class="nav-group">
+      <button class="nav-item active home" id="navHome" onclick="window.location.href='studytime-dashboard.html'">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9 21v-7h6v7"/></svg>
+        <span class="nav-label">Inicio</span>
+      </button>
+      <button class="nav-item" onclick="window.location.href='studytime-calendario.html'">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+        <span class="nav-label">Calendario</span>
+      </button>
+      <button class="fab" id="addFab" aria-label="Recordatorios" onclick="window.location.href='mis-materias.html'">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+      </button>
+      <button class="nav-item" onclick="window.location.href='studytime-tareas.html'">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-3.5 7-9V5.5L12 3 5 5.5V12c0 5.5 7 9 7 9z"/><polyline points="9 12 11 14 15 10"/></svg>
+        <span class="nav-label">Tareas</span>
+      </button>
+      <button class="nav-item" onclick="window.location.href='perfil.html'">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4.5 21a7.5 7.5 0 0115 0"/></svg>
+        <span class="nav-label">Perfil</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="app-toast" id="appToast">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 00-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 01-3.4 0"/></svg>
+  <span class="toast-msg"></span>
+</div>
+
+<!-- Modal: editar/crear materia -->
+<div class="modal fade" id="subjectModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content p-3">
+      <div class="modal-header border-0 pb-0">
+        <h5 class="modal-title fw-bold" id="modalTitle">Editar materia</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="mb-3">
+          <label class="form-label">Nombre</label>
+          <input type="text" class="form-control" id="inputName" placeholder="Ej. Química" maxlength="24">
+        </div>
+        <div class="mb-3">
+          <label class="form-label d-block">Ícono</label>
+          <div class="d-flex gap-2 flex-wrap" id="iconPicker"></div>
+        </div>
+        <div class="mb-3">
+          <label class="form-label d-block">Color</label>
+          <div class="d-flex gap-2 flex-wrap" id="colorPicker"></div>
+        </div>
+        <div class="mb-1">
+          <label class="form-label d-flex justify-content-between">
+            <span>Progreso</span>
+            <span id="progressValue">0%</span>
+          </label>
+          <input type="range" class="form-range" id="inputProgress" min="0" max="100" step="1">
+        </div>
+      </div>
+      <div class="modal-footer border-0 pt-0 d-flex justify-content-between">
+        <button type="button" class="danger-link d-none" id="deleteBtn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right:4px;"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 011-1h4a1 1 0 011 1v2"/></svg>
+          Eliminar materia
+        </button>
+        <button type="button" class="btn btn-primary rounded-pill px-4 ms-auto" id="saveBtn" style="background: var(--accent); border: none;">
+          Guardar
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: crear/editar recordatorio -->
+<div class="modal fade" id="reminderModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content p-3">
+      <div class="modal-header border-0 pb-0">
+        <h5 class="modal-title fw-bold" id="reminderModalTitle">Nuevo recordatorio</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="mb-3">
+          <label class="form-label">Título</label>
+          <input type="text" class="form-control" id="remTitle" placeholder="Ej. Repasar capítulo 3" maxlength="60">
+        </div>
+        <div class="mb-3">
+          <label class="form-label">Materia</label>
+          <select class="form-select" id="remSubject"></select>
+        </div>
+        <div class="mb-3">
+          <label class="form-label">Descripción</label>
+          <textarea class="form-control" id="remDescription" rows="2" placeholder="Detalles opcionales"></textarea>
+        </div>
+        <div class="row g-2 mb-3">
+          <div class="col-6">
+            <label class="form-label">Fecha</label>
+            <input type="date" class="form-control" id="remDate">
+          </div>
+          <div class="col-6">
+            <label class="form-label">Hora</label>
+            <input type="time" class="form-control" id="remTime">
+          </div>
+        </div>
+        <div class="mb-3">
+          <label class="form-label d-block">Prioridad</label>
+          <select class="form-select" id="remPriority">
+            <option value="Alta">Alta</option>
+            <option value="Media">Media</option>
+            <option value="Baja">Baja</option>
+          </select>
+        </div>
+        <div class="form-check form-switch mb-2">
+          <input class="form-check-input" type="checkbox" id="remActive">
+          <label class="form-check-label" for="remActive">Activar notificación</label>
+        </div>
+        <div class="form-check form-switch">
+          <input class="form-check-input" type="checkbox" id="remCompleted">
+          <label class="form-check-label" for="remCompleted">Marcar como completado</label>
+        </div>
+      </div>
+      <div class="modal-footer border-0 pt-0 d-flex justify-content-between">
+        <button type="button" class="danger-link d-none" id="remDeleteBtn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right:4px;"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 011-1h4a1 1 0 011 1v2"/></svg>
+          Eliminar
+        </button>
+        <button type="button" class="btn btn-primary rounded-pill px-4 ms-auto" id="remSaveBtn" style="background: var(--accent); border: none;">
+          Guardar
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/twitter-bootstrap/5.3.3/js/bootstrap.bundle.min.js"></script>
+<script>
+  /* ============ ÍCONOS (SVG en línea, sin dependencias externas) ============ */
+  const ICON_PATHS = {
+    journal:   { type:'fill',   d:'<path d="M4 3.5A1.5 1.5 0 015.5 2h11A1.5 1.5 0 0118 3.5V21l-6.5-3.5L5 21V3.5z"/>' },
+    book:      { type:'fill',   d:'<path d="M3 4.5c2.2-1.3 5.4-1.3 7.5 0v14c-2.1-1.3-5.3-1.3-7.5 0v-14zM21 4.5c-2.2-1.3-5.4-1.3-7.5 0v14c2.1-1.3 5.3-1.3 7.5 0v-14z"/>' },
+    leaf:      { type:'fill',   d:'<path d="M11 20.5c-4.6-1-8-5.2-8-9.9C3 6.4 6.6 3 11 2.6c5.8-.5 10 3.7 10 8.9 0 5.5-4.5 9-10 9z"/>' },
+    globe:     { type:'stroke', d:'<circle cx="12" cy="12" r="9"/><line x1="3" y1="12" x2="21" y2="12"/><path d="M12 3c2.5 2.5 4 5.7 4 9s-1.5 6.5-4 9c-2.5-2.5-4-5.7-4-9s1.5-6.5 4-9z"/>' },
+    bolt:      { type:'fill',   d:'<path d="M13 2 4 14h6l-1 8 9-12h-6l1-8z"/>' },
+    calculator:{ type:'stroke', d:'<rect x="5" y="2" width="14" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><circle cx="8" cy="11" r="0.6" fill="currentColor" stroke="none"/><circle cx="12" cy="11" r="0.6" fill="currentColor" stroke="none"/><circle cx="16" cy="11" r="0.6" fill="currentColor" stroke="none"/><circle cx="8" cy="15" r="0.6" fill="currentColor" stroke="none"/><circle cx="12" cy="15" r="0.6" fill="currentColor" stroke="none"/><circle cx="16" cy="15" r="0.6" fill="currentColor" stroke="none"/><circle cx="8" cy="19" r="0.6" fill="currentColor" stroke="none"/><circle cx="12" cy="19" r="0.6" fill="currentColor" stroke="none"/>' },
+    atom:      { type:'stroke', d:'<circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none"/><ellipse cx="12" cy="12" rx="9" ry="4"/><ellipse cx="12" cy="12" rx="9" ry="4" transform="rotate(60 12 12)"/><ellipse cx="12" cy="12" rx="9" ry="4" transform="rotate(120 12 12)"/>' },
+    palette:   { type:'fill',   d:'<path d="M12 2C6.5 2 2 6.2 2 11.3c0 3.6 3 5.4 5.6 5.4.7 0 1-.5 1-1 0-.4-.2-.7-.4-1-.2-.3-.4-.6-.4-1 0-.8.7-1.4 1.5-1.4H12c4.4 0 8-3.2 8-7.1C20 3.9 16.4 2 12 2zM6.5 9a1.3 1.3 0 110-2.6A1.3 1.3 0 016.5 9zm3.3-3a1.3 1.3 0 110-2.6 1.3 1.3 0 010 2.6zM14 6a1.3 1.3 0 110-2.6A1.3 1.3 0 0114 6zm3.3 3a1.3 1.3 0 110-2.6 1.3 1.3 0 010 2.6z"/>' }
+  };
+
+  function iconSvg(name, style){
+    const meta = ICON_PATHS[name];
+    if(!meta) return '';
+    const attrs = meta.type === 'stroke'
+      ? 'fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"'
+      : 'fill="currentColor"';
+    return `<svg viewBox="0 0 24 24" ${attrs}${style ? ` style="${style}"` : ''}>${meta.d}</svg>`;
+  }
+
+  const ICONS = ['journal','book','leaf','globe','bolt','calculator','atom','palette'];
+  const COLORS = ['#7b61f6','#f5a623','#3fb377','#4a90e2','#f26a4b','#e0559c','#2fb6c4','#c96bd6'];
+
+  /* ============ DATOS: MATERIAS ============ */
+  // Cargado dinámicamente de StudyTimeDB
+
+  /* ============ DATOS: RECORDATORIOS ============ */
+  function toISO(d){ return d.toISOString().slice(0,10); }
+  const today = new Date();
+  const tomorrow = new Date(today); tomorrow.setDate(today.getDate()+1);
+
+  const MESES = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+
+  function sameDay(a,b){ return a.getFullYear()===b.getFullYear() && a.getMonth()===b.getMonth() && a.getDate()===b.getDate(); }
+
+  function formatDate(iso){
+    const d = new Date(iso + 'T00:00:00');
+    if(sameDay(d, today)) return 'Hoy';
+    if(sameDay(d, tomorrow)) return 'Mañana';
+    return `${d.getDate()} ${MESES[d.getMonth()]}`;
+  }
+
+  function formatTime(t){
+    const [h,m] = t.split(':').map(Number);
+    const period = h >= 12 ? 'PM' : 'AM';
+    let h12 = h % 12; if(h12 === 0) h12 = 12;
+    return `${h12}:${String(m).padStart(2,'0')} ${period}`;
+  }
+
+  function priorityClass(p){
+    if(p === 'Alta') return 'badge-high';
+    if(p === 'Media') return 'badge-medium';
+    return 'badge-low';
+  }
+
+  function getSubject(id){
+    const subjects = StudyTimeDB.getSubjects();
+    return subjects.find(s => s.id === id) || subjects[0];
+  }
+
+  function escapeHtml(str){
+    const div = document.createElement('div');
+    div.textContent = str;
+    return div.innerHTML;
+  }
+
+  /* ============ NAVEGACIÓN ENTRE PANTALLAS ============ */
+  let currentView = 'materias';
+  function navigateTo(view){
+    currentView = view;
+    document.getElementById('view-materias').classList.toggle('active', view === 'materias');
+    document.getElementById('view-recordatorios').classList.toggle('active', view === 'recordatorios');
+    document.getElementById('navHome').classList.toggle('active', view === 'materias');
+    document.getElementById('addFab').classList.toggle('fab-active', view === 'recordatorios');
+  }
+  document.getElementById('addFab').addEventListener('click', () => navigateTo(currentView === 'materias' ? 'recordatorios' : 'materias'));
+  document.getElementById('navHome').addEventListener('click', () => navigateTo('materias'));
+  document.getElementById('remBackBtn').addEventListener('click', () => navigateTo('materias'));
+
+  /* ============ TOAST ============ */
+  const appToast = document.getElementById('appToast');
+  let toastTimer = null;
+  function showToast(msg){
+    appToast.querySelector('.toast-msg').textContent = msg;
+    appToast.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => appToast.classList.remove('show'), 3500);
+  }
+
+  /* ============ RENDER: MATERIAS ============ */
+  const modalEl = document.getElementById('subjectModal');
+  const bsModal = new bootstrap.Modal(modalEl);
+  let editingId = null;
+
+  function render(){
+    const list = document.getElementById('subjectList');
+    const empty = document.getElementById('emptyState');
+    list.innerHTML = '';
+    
+    const subjects = StudyTimeDB.getSubjects();
+
+    if(subjects.length === 0){ empty.classList.remove('d-none'); return; }
+    empty.classList.add('d-none');
+
+    subjects.forEach(s => {
+      const card = document.createElement('div');
+      card.className = 'subject-card';
+      card.setAttribute('data-id', s.id);
+      card.innerHTML = `
+        <div class="subject-icon" style="background:${s.color};">${iconSvg(s.icon)}</div>
+        <div class="subject-info">
+          <div class="subject-name">${escapeHtml(s.name)}</div>
+          <div class="progress-track">
+            <div class="progress-fill" style="width:${s.progress}%; background:${s.color};"></div>
+          </div>
+        </div>
+        <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+      `;
+      card.addEventListener('click', () => openEdit(s.id));
+      list.appendChild(card);
+    });
+  }
+
+  function buildIconPicker(selectedIcon, selectedColor){
+    const wrap = document.getElementById('iconPicker');
+    wrap.innerHTML = '';
+    ICONS.forEach(ic => {
+      const div = document.createElement('div');
+      div.className = 'icon-choice' + (ic === selectedIcon ? ' selected' : '');
+      div.style.background = selectedColor;
+      div.innerHTML = iconSvg(ic);
+      div.dataset.icon = ic;
+      div.addEventListener('click', () => {
+        document.querySelectorAll('.icon-choice').forEach(el => el.classList.remove('selected'));
+        div.classList.add('selected');
+      });
+      wrap.appendChild(div);
+    });
+  }
+
+  function buildColorPicker(selectedColor){
+    const wrap = document.getElementById('colorPicker');
+    wrap.innerHTML = '';
+    COLORS.forEach(c => {
+      const div = document.createElement('div');
+      div.className = 'swatch' + (c === selectedColor ? ' selected' : '');
+      div.style.background = c;
+      div.dataset.color = c;
+      div.addEventListener('click', () => {
+        document.querySelectorAll('.swatch').forEach(el => el.classList.remove('selected'));
+        div.classList.add('selected');
+        document.querySelectorAll('.icon-choice').forEach(el => el.style.background = c);
+      });
+      wrap.appendChild(div);
+    });
+  }
+
+  function openEdit(id){
+    editingId = id;
+    const subjects = StudyTimeDB.getSubjects();
+    const s = subjects.find(x => x.id === id);
+    document.getElementById('modalTitle').textContent = 'Editar materia';
+    document.getElementById('inputName').value = s.name;
+    document.getElementById('inputProgress').value = s.progress;
+    document.getElementById('progressValue').textContent = s.progress + '%';
+    buildIconPicker(s.icon, s.color);
+    buildColorPicker(s.color);
+    document.getElementById('deleteBtn').classList.remove('d-none');
+    bsModal.show();
+  }
+
+  function openCreate(){
+    editingId = null;
+    document.getElementById('modalTitle').textContent = 'Nueva materia';
+    document.getElementById('inputName').value = '';
+    document.getElementById('inputProgress').value = 0;
+    document.getElementById('progressValue').textContent = '0%';
+    buildIconPicker(ICONS[0], COLORS[0]);
+    buildColorPicker(COLORS[0]);
+    document.getElementById('deleteBtn').classList.add('d-none');
+    bsModal.show();
+  }
+
+  document.getElementById('inputProgress').addEventListener('input', (e) => {
+    document.getElementById('progressValue').textContent = e.target.value + '%';
+  });
+  document.getElementById('addTopBtn').addEventListener('click', openCreate);
+
+  document.getElementById('saveBtn').addEventListener('click', () => {
+    const name = document.getElementById('inputName').value.trim();
+    if(!name){ document.getElementById('inputName').focus(); return; }
+    const progress = parseInt(document.getElementById('inputProgress').value, 10);
+    const iconEl = document.querySelector('.icon-choice.selected');
+    const colorEl = document.querySelector('.swatch.selected');
+    const icon = iconEl ? iconEl.dataset.icon : ICONS[0];
+    const color = colorEl ? colorEl.dataset.color : COLORS[0];
+
+    const subject = { name, icon, color, progress };
+    if(editingId){
+      subject.id = editingId;
+    }
+    
+    StudyTimeDB.saveSubject(subject);
+    showToast(editingId ? 'Materia actualizada.' : 'Materia creada y guardada.');
+    
+    bsModal.hide();
+    render();
+    renderReminders();
+  });
+
+  document.getElementById('deleteBtn').addEventListener('click', () => {
+    StudyTimeDB.deleteSubject(editingId);
+    bsModal.hide();
+    render();
+    renderReminders();
+  });
+
+  /* ============ RENDER: RECORDATORIOS ============ */
+  const reminderModalEl = document.getElementById('reminderModal');
+  const bsReminderModal = new bootstrap.Modal(reminderModalEl);
+  let editingReminderId = null;
+
+  function buildSubjectOptions(selectedId){
+    const sel = document.getElementById('remSubject');
+    sel.innerHTML = '';
+    const subjects = StudyTimeDB.getSubjects();
+    subjects.forEach(s => {
+      const opt = document.createElement('option');
+      opt.value = s.id;
+      opt.textContent = s.name;
+      if(s.id === selectedId) opt.selected = true;
+      sel.appendChild(opt);
+    });
+  }
+
+  function renderReminders(){
+    const list = document.getElementById('reminderList');
+    const empty = document.getElementById('remindersEmpty');
+    list.innerHTML = '';
+    
+    const reminders = StudyTimeDB.getReminders();
+
+    if(reminders.length === 0){ empty.classList.remove('d-none'); return; }
+    empty.classList.add('d-none');
+
+    reminders.forEach(r => {
+      const subj = getSubject(r.subjectId);
+      const card = document.createElement('div');
+      card.className = 'reminder-card' + (r.completed ? ' completed' : '');
+      card.setAttribute('data-id', r.id);
+      card.innerHTML = `
+        <div class="reminder-top">
+          <div class="reminder-icon" style="background:${subj.color};">${iconSvg(subj.icon)}</div>
+          <div class="reminder-body">
+            <div class="reminder-head">
+              <div class="reminder-title">${escapeHtml(r.title)}</div>
+              <div class="form-check form-switch m-0 rem-switch-wrap"></div>
+            </div>
+            <div class="reminder-sub">${escapeHtml(subj.name)} · ${formatDate(r.date)}, ${formatTime(r.time)}</div>
+            <div class="reminder-meta">
+              <span class="badge-pill ${priorityClass(r.priority)}">${r.priority}</span>
+              <span class="badge-pill ${r.active ? 'badge-status-on' : 'badge-status-off'}">${r.active ? 'Activo' : 'Desactivado'}</span>
+              ${r.completed ? '<span class="badge-pill badge-status-off">Completado</span>' : ''}
+            </div>
+          </div>
+        </div>
+      `;
+
+      const switchInput = document.createElement('input');
+      switchInput.className = 'form-check-input';
+      switchInput.type = 'checkbox';
+      switchInput.checked = r.active;
+      switchInput.addEventListener('click', e => e.stopPropagation());
+      switchInput.addEventListener('change', e => {
+        r.active = e.target.checked;
+        StudyTimeDB.saveReminder(r);
+        renderReminders();
+      });
+      card.querySelector('.rem-switch-wrap').appendChild(switchInput);
+
+      card.addEventListener('click', () => openEditReminder(r.id));
+      list.appendChild(card);
+    });
+  }
+
+  function openCreateReminder(){
+    editingReminderId = null;
+    const subjects = StudyTimeDB.getSubjects();
+    document.getElementById('reminderModalTitle').textContent = 'Nuevo recordatorio';
+    document.getElementById('remTitle').value = '';
+    document.getElementById('remDescription').value = '';
+    document.getElementById('remDate').value = toISO(today);
+    document.getElementById('remTime').value = '09:00';
+    document.getElementById('remPriority').value = 'Media';
+    document.getElementById('remActive').checked = true;
+    document.getElementById('remCompleted').checked = false;
+    buildSubjectOptions(subjects[0] ? subjects[0].id : null);
+    document.getElementById('remDeleteBtn').classList.add('d-none');
+    bsReminderModal.show();
+  }
+
+  function openEditReminder(id){
+    editingReminderId = id;
+    const reminders = StudyTimeDB.getReminders();
+    const r = reminders.find(x => x.id === id);
+    document.getElementById('reminderModalTitle').textContent = 'Editar recordatorio';
+    document.getElementById('remTitle').value = r.title;
+    document.getElementById('remDescription').value = r.description || '';
+    document.getElementById('remDate').value = r.date;
+    document.getElementById('remTime').value = r.time;
+    document.getElementById('remPriority').value = r.priority;
+    document.getElementById('remActive').checked = r.active;
+    document.getElementById('remCompleted').checked = r.completed;
+    buildSubjectOptions(r.subjectId);
+    document.getElementById('remDeleteBtn').classList.remove('d-none');
+    bsReminderModal.show();
+  }
+
+  document.getElementById('addReminderTopBtn').addEventListener('click', openCreateReminder);
+
+  document.getElementById('remSaveBtn').addEventListener('click', () => {
+    const title = document.getElementById('remTitle').value.trim();
+    if(!title){ document.getElementById('remTitle').focus(); return; }
+    const subjectId = parseInt(document.getElementById('remSubject').value, 10);
+    const description = document.getElementById('remDescription').value.trim();
+    const date = document.getElementById('remDate').value || toISO(today);
+    const time = document.getElementById('remTime').value || '09:00';
+    const priority = document.getElementById('remPriority').value;
+    const active = document.getElementById('remActive').checked;
+    const completed = document.getElementById('remCompleted').checked;
+
+    const reminderData = {
+      title,
+      subjectId,
+      description,
+      date,
+      time,
+      priority,
+      active,
+      completed
+    };
+
+    if(editingReminderId){
+      reminderData.id = editingReminderId;
+      showToast('Recordatorio actualizado.');
+    } else {
+      showToast('Recordatorio creado y sincronizado con Calendario.');
+    }
+    
+    StudyTimeDB.saveReminder(reminderData);
+    bsReminderModal.hide();
+    renderReminders();
+  });
+
+  document.getElementById('remDeleteBtn').addEventListener('click', () => {
+    const cardEl = document.querySelector(`.reminder-card[data-id="${editingReminderId}"]`);
+    bsReminderModal.hide();
+    
+    const deleteFn = () => {
+      StudyTimeDB.deleteReminder(editingReminderId);
+      renderReminders();
+    };
+
+    if(cardEl){
+      cardEl.classList.add('removing');
+      setTimeout(() => {
+        deleteFn();
+        showToast('Recordatorio eliminado.');
+      }, 220);
+    } else {
+      deleteFn();
+    }
+  });
+
+  /* Interruptor maestro: activa/desactiva todos los recordatorios */
+  let previousStates = null;
+  document.getElementById('masterSwitch').addEventListener('change', (e) => {
+    const reminders = StudyTimeDB.getReminders();
+    if(!e.target.checked){
+      previousStates = reminders.map(r => r.active);
+      reminders.forEach(r => {
+        r.active = false;
+        StudyTimeDB.saveReminder(r);
+      });
+      showToast('Notificaciones pausadas para todos los recordatorios.');
+    } else {
+      if(previousStates){
+        reminders.forEach((r, i) => {
+          r.active = previousStates[i] !== undefined ? previousStates[i] : true;
+          StudyTimeDB.saveReminder(r);
+        });
+      } else {
+        reminders.forEach(r => {
+          r.active = true;
+          StudyTimeDB.saveReminder(r);
+        });
+      }
+      showToast('Notificaciones reactivadas.');
+    }
+    renderReminders();
+  });
+
+  /* Botón "Probar" -> simula una notificación dentro de la app */
+  document.getElementById('testNotifBtn').addEventListener('click', () => {
+    const reminders = StudyTimeDB.getReminders();
+    const upcoming = reminders.filter(r => r.active && !r.completed).sort((a,b) => (a.date+a.time).localeCompare(b.date+b.time))[0];
+    if(upcoming){
+      const subj = getSubject(upcoming.subjectId);
+      showToast(`${upcoming.title} — ${subj.name} · ${formatTime(upcoming.time)}`);
+    } else {
+      showToast('No hay recordatorios activos por notificar.');
+    }
+  });
+
+  render();
+  renderReminders();
+
+  window.addEventListener('DOMContentLoaded', () => {
+    const loader = document.getElementById('skeleton-container');
+    if (loader) {
+      setTimeout(() => {
+        loader.style.opacity = '0';
+        setTimeout(() => {
+          loader.remove();
+        }, 300);
+      }, 600);
+    }
+  });
+</script>
+<script src="user-sync.js"></script>
+</body>
+</html>
